@@ -8,6 +8,7 @@ import {
   steelLabel,
   steelNumber,
   steelWeight,
+  steelTotalWeight,
   steelApplicationLabels,
   type SteelKey,
   type SteelReport,
@@ -99,7 +100,7 @@ function Measures({ row }: { row?: SteelQuantity }) {
       <td>{row ? steelNumber(row.base) : "—"}</td>
       <td>{row ? steelNumber(row.extra) : "—"}</td>
       <td>{row ? steelNumber(row.estimated) : "—"}</td>
-      <td>{row?.weight !== undefined ? steelWeight(row.weight) : "—"}</td>
+      <td>{row?.weight !== undefined ? steelWeight(row.weight, 2) : "—"}</td>
     </>
   );
 }
@@ -107,6 +108,7 @@ function Measures({ row }: { row?: SteelQuantity }) {
 export function SteelBudgetSummary({ model: m }: { model: Model }) {
   const trackConfirmation = useBudgetConfirmation();
   const { report, costs } = m;
+  const totalWeight = steelTotalWeight(report);
   const rows = report.available
     ? report.rows
     : steelCatalog.map((s) => ({ key: s.key, diameter: s.diameter }));
@@ -116,7 +118,9 @@ export function SteelBudgetSummary({ model: m }: { model: Model }) {
       aria-label="Ferragens do projeto"
       data-budget-section="steel"
     >
-      <h3 tabIndex={-1}>Ferragens do projeto</h3>
+      <h3 id="budget-group-steel" tabIndex={-1}>
+        Ferragens do projeto
+      </h3>
       {!report.available ? (
         <p>{report.reason}</p>
       ) : (
@@ -128,9 +132,10 @@ export function SteelBudgetSummary({ model: m }: { model: Model }) {
         )
       )}
       <p className={styles.note}>
-        Massas nominais de catálogo Gerdau. Comprimentos (m) e pesos (kg)
-        apresentados com até três casas decimais; custos calculados antes desse
-        arredondamento. Preços em R$/kg ficam salvos no projeto.
+        Massas nominais de catálogo Gerdau. Comprimentos (m) apresentados com
+        até três casas decimais e pesos (kg) com duas casas decimais; custos
+        calculados antes desse arredondamento. Preços em R$/kg ficam salvos no
+        projeto.
       </p>
       <div
         className={styles.quantityTable}
@@ -231,6 +236,27 @@ export function SteelBudgetSummary({ model: m }: { model: Model }) {
               );
             })}
           </tbody>
+          <tfoot>
+            <tr>
+              <th colSpan={4} scope="row">
+                Subtotal de ferragens
+                {report.available && report.partial ? " · parcial" : ""}
+              </th>
+              <td>
+                {totalWeight !== undefined
+                  ? steelWeight(totalWeight, 2)
+                  : "Indisponível"}
+              </td>
+              <td>—</td>
+              <td>
+                {!report.available
+                  ? "Indisponível"
+                  : costs.total !== undefined
+                    ? money(costs.total)
+                    : "Incompleto"}
+              </td>
+            </tr>
+          </tfoot>
         </table>
       </div>
       {costs.error && <p role="alert">{costs.error}</p>}
@@ -254,10 +280,10 @@ export function SteelBudgetDetail({
       className={styles.quantityFloorDetail}
       aria-label="Ferragens do pavimento consultado"
     >
-      <h3>
+      <h4>
         Ferragens · {floor.name} · {display(floor.level)} cm
         {floor.partial ? " · Parcial" : ""}
-      </h3>
+      </h4>
       <p className={styles.note}>
         Trecho útil: {display(floor.settings.usefulLength)} cm; sobreposição:{" "}
         {display(floor.settings.overlapLength)} cm; acréscimo horizontal:{" "}
@@ -313,7 +339,7 @@ export function SteelBudgetDetail({
       )}
       {floor.pending.length > 0 && (
         <>
-          <h4>Pendências de ferragens</h4>
+          <h5>Pendências de ferragens</h5>
           <ul>
             {floor.pending.map((message) => (
               <li key={message}>{message}</li>

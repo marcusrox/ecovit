@@ -264,6 +264,13 @@ export function SurfaceBudgetSummary({
   const products = surfaceProducts.filter(
     (p) => isConcreteProduct(p.key) === concrete,
   );
+  const subtotal = concrete
+    ? materialCosts(
+        m.report.rows
+          .filter((row) => isConcreteProduct(row.key))
+          .map((row) => row.cost),
+      ).total
+    : undefined;
   return (
     <section
       className={styles.quantityGroup}
@@ -328,7 +335,14 @@ export function SurfaceBudgetSummary({
           <tbody>
             {products.map(({ key, label }) => (
               <tr key={key}>
-                <th scope="row">{label}</th>
+                <th
+                  scope="row"
+                  id={`budget-product-${key}`}
+                  tabIndex={-1}
+                  className={styles.budgetProductTarget}
+                >
+                  {label}
+                </th>
                 <td>
                   <input
                     data-budget-target={`surface:${key}:description`}
@@ -495,21 +509,20 @@ export function SurfaceBudgetSummary({
                 </tr>
               ))}
           </tbody>
+          {concrete && (
+            <tfoot>
+              <tr>
+                <th colSpan={3} scope="row">
+                  Subtotal de {title.toLocaleLowerCase("pt-BR")}
+                </th>
+                <td>
+                  {subtotal === undefined ? "Incompleto" : money(subtotal)}
+                </td>
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
-      {concrete && (
-        <p>
-          Subtotal de impermeabilização de base de paredes e lajes:{" "}
-          {(() => {
-            const total = materialCosts(
-              m.report.rows
-                .filter((r) => isConcreteProduct(r.key))
-                .map((r) => r.cost),
-            ).total;
-            return total === undefined ? "Incompleto" : money(total);
-          })()}
-        </p>
-      )}
     </section>
   );
 }
@@ -533,9 +546,9 @@ export function SurfaceBudgetDetail({
       className={styles.quantityFloorDetail}
       aria-label={`${title} de ${floor.name} · ${display(floor.level)} cm`}
     >
-      <h3>
+      <h4>
         {title} · {floor.name} · {display(floor.level)} cm
-      </h3>
+      </h4>
       <p className={styles.note}>
         Custos rateados da compra global pela área de aplicação, incluindo
         sobras. Não representam compra independente por pavimento.

@@ -2388,6 +2388,42 @@ h2[data-budget-section]:focus {
 .quantityScreen .quantityFloorDetail h3 {
   font-size: 13px;
 }
+.quantityTitleRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+.quantitySaveStatus {
+  flex: 1 1 220px;
+  min-width: 0;
+  margin: 0;
+  color: #526b57;
+  font-size: 11px;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.budgetFloor + .budgetFloor {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #aebda9;
+}
+.quantityScreen .budgetFloor > h3 {
+  margin-bottom: 12px;
+  font-size: 16px;
+}
+.budgetFloor > section {
+  margin-top: 16px;
+}
+.quantityScreen .budgetFloor h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+.quantityScreen .budgetFloor h5 {
+  margin: 8px 0;
+  font-size: 12px;
+}
 .quantityFloorDetail + .quantityFloorDetail {
   margin-top: 0;
 }
@@ -2795,7 +2831,6 @@ button.referencePrice[aria-disabled="true"] {
   font-weight: 600;
 }
 .quantityGroup[aria-labelledby="budget-bricks-title"] tbody tr:last-child {
-  background: transparent;
   font-weight: 500;
   border-top: 1px solid #344d3a;
   color: #344d3a;
@@ -2812,6 +2847,24 @@ button.referencePrice[aria-disabled="true"] {
 }
 .quantityScreen .materialTotals dd {
   font-size: 12px;
+}
+.subtotalLink {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: #98a895;
+  text-underline-offset: 3px;
+}
+.subtotalLink:hover {
+  color: #205d48;
+  text-decoration-color: currentColor;
+}
+.subtotalLink:focus-visible {
+  outline: 2px solid #538b68;
+  outline-offset: 3px;
+}
+.quantityGroup h3,
+.budgetProductTarget {
+  scroll-margin-top: 88px;
 }
 
 .quantityScreen .materialTotals > div:last-child {
@@ -2843,7 +2896,8 @@ button.referencePrice[aria-disabled="true"] {
     font-size: 11px;
   }
 }
-.quantityTable tfoot {
+.quantityTable tfoot,
+.quantityGroup[aria-labelledby="budget-bricks-title"] tbody tr:last-child {
   background: #edf0e8;
 }
 .referenceImage {

@@ -227,6 +227,17 @@ it("T-043 relatório compartilha parâmetros em L/m, perdas, litros, m³ e todos
   expect(html).toContain("L/m");
   expect(html).toContain("m³");
   expect(html).toContain("281,60");
+  const summary = html.match(
+    /<caption>Microconcreto · resumo do projeto<\/caption>([\s\S]*?)<\/table>/,
+  )![1];
+  const footer = summary.match(/<tfoot>([\s\S]*?)<\/tfoot>/)![1];
+  expect(footer).toContain("Total estimado:");
+  expect(footer).toContain("281,60 L ·");
+  expect(footer).toContain("0,2816 m³");
+  expect(footer).toContain("Custo:");
+  expect(footer).toContain("R$ 281,60");
+  // The footer replaces the project's paragraph, while floor details keep theirs.
+  expect(html.match(/Total estimado:/g)).toHaveLength(3);
 });
 it("T-043 arredonda apenas a apresentação em litros e preserva precisão interna e m³", () => {
   const doc = fixture(),

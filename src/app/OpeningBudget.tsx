@@ -109,7 +109,9 @@ export function OpeningBudgetSummary({ model: m }: { model: Model }) {
       aria-label="Esquadrias do projeto"
       data-budget-section="openings"
     >
-      <h3 tabIndex={-1}>Esquadrias do projeto</h3>
+      <h3 id="budget-group-openings" tabIndex={-1}>
+        Esquadrias do projeto
+      </h3>
       <p className={styles.note}>
         Portas e janelas por tipo, tamanho e material. Dimensões de referência
         do vão bruto, não de fabricação. Informe o preço por conjunto completo:
@@ -241,9 +243,9 @@ export function OpeningBudgetDetail({
       className={styles.quantityFloorDetail}
       aria-label={`Esquadrias de ${f.name} · ${display(f.level)} cm`}
     >
-      <h3>
+      <h4>
         Esquadrias · {f.name} · {display(f.level)} cm
-      </h3>
+      </h4>
       {!f.rows.length && <p>Este pavimento não tem portas ou janelas.</p>}
       <div
         className={styles.quantityTable}

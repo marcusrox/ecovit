@@ -232,6 +232,13 @@ export function steelQuantities(doc: Project, busy = false): SteelReport {
   };
 }
 
+export function steelTotalWeight(report: SteelReport): bigint | undefined {
+  if (!report.available || report.rows.some((row) => row.weight === undefined))
+    return undefined;
+  const total = report.rows.reduce((sum, row) => sum + row.weight!, 0n);
+  return total <= max * weightScale ? total : undefined;
+}
+
 export function steelCosts(
   report: SteelReport,
   prices: SteelPrices,
@@ -287,6 +294,11 @@ export function steelNumber(n: bigint, denominator = steelLengthScale) {
     .replace(/0+$/, "");
   return `${(rounded / 1000n).toLocaleString("pt-BR")}${fraction ? `,${fraction}` : ""}`;
 }
-export const steelWeight = (n: bigint) => steelNumber(n, weightScale);
+export function steelWeight(n: bigint, decimals?: number) {
+  if (decimals === undefined) return steelNumber(n, weightScale);
+  const factor = 10n ** BigInt(decimals),
+    rounded = (n * factor + weightScale / 2n) / weightScale;
+  return `${(rounded / factor).toLocaleString("pt-BR")},${String(rounded % factor).padStart(decimals, "0")}`;
+}
 export const steelLabel = (q: Pick<SteelQuantity, "key" | "diameter">) =>
   `${steelCatalog.find((s) => s.key === q.key)?.category ?? "Sem cadastro"} · Ø ${(q.diameter / 10).toLocaleString("pt-BR")} mm`;

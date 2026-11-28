@@ -23,6 +23,7 @@ import {
   steelCosts,
   steelNumber,
   steelWeight,
+  steelTotalWeight,
   steelCatalog,
   type SteelKey,
 } from "../src/domain/steel-budget";
@@ -52,6 +53,28 @@ function fixture() {
   };
   return doc;
 }
+it("peso total soma valores exatos antes da apresentação e preserva ausência, parcialidade e limite seguro", () => {
+  const report = available(fixture());
+  report.rows.forEach((row) => {
+    row.weight = 0n;
+  });
+  report.rows[0].weight = 40000000n;
+  report.rows[1].weight = 40000000n;
+  expect(steelWeight(report.rows[0].weight)).toBe("0");
+  expect(steelWeight(report.rows[0].weight, 2)).toBe("0,00");
+  expect(steelWeight(500000000n, 2)).toBe("0,01");
+  expect(steelWeight(steelTotalWeight(report)!)).toBe("0,001");
+  report.partial = true;
+  expect(steelTotalWeight(report)).toBe(80000000n);
+  delete report.rows[0].weight;
+  expect(steelTotalWeight(report)).toBeUndefined();
+  expect(
+    steelTotalWeight({ available: false, reason: "Desatualizado" }),
+  ).toBeUndefined();
+  report.rows[0].weight = BigInt(Number.MAX_SAFE_INTEGER) * 100000000000n;
+  expect(steelTotalWeight(report)).toBeUndefined();
+});
+
 function available(doc: Project) {
   const r = steelQuantities(doc);
   if (!r.available) throw new Error(r.reason);

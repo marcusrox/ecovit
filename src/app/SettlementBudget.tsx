@@ -163,7 +163,9 @@ export function SettlementBudgetSummary({ model: m }: { model: Model }) {
       aria-label="Material de assentamento"
       data-budget-section="settlement"
     >
-      <h3 tabIndex={-1}>Material de assentamento</h3>
+      <h3 id="budget-group-settlement" tabIndex={-1}>
+        Material de assentamento
+      </h3>
       <p className={styles.note}>
         Área de paredes pelo comprimento × altura, descontando vãos, sem ajuste
         por espessura. Distribua 100% entre os produtos. Rendimentos são
@@ -400,10 +402,10 @@ export function SettlementBudgetDetail({
       className={styles.quantityFloorDetail}
       aria-label="Assentamento do pavimento consultado"
     >
-      <h3>
+      <h4>
         Assentamento · {floor.name} · {display(floor.level)} cm
         {r.partial ? " · Parcial" : ""}
-      </h3>
+      </h4>
       <Areas area={floor} />
       <p className={styles.note}>
         Custos rateados da compra global pela área líquida, incluindo sobras de

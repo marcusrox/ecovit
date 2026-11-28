@@ -116,11 +116,13 @@ function Results({
   total,
   cost,
   caption,
+  summary = false,
 }: {
   rows: GroutRow[];
   total?: bigint;
   cost?: number;
   caption: string;
+  summary?: boolean;
 }) {
   return (
     <>
@@ -159,17 +161,38 @@ function Results({
               </tr>
             ))}
           </tbody>
+          {summary && (
+            <tfoot>
+              <tr>
+                <th colSpan={3} scope="row">
+                  Total estimado:{" "}
+                  <strong>
+                    {numberText(total, groutVolumeScale, 2)} L ·{" "}
+                    {numberText(total, groutVolumeScale * 1000n)} m³
+                  </strong>
+                </th>
+                <td>
+                  Custo:{" "}
+                  <strong>
+                    {cost === undefined ? "Incompleto" : money(cost)}
+                  </strong>
+                </td>
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
-      <p>
-        Total estimado:{" "}
-        <strong>
-          {numberText(total, groutVolumeScale, 2)} L ·{" "}
-          {numberText(total, groutVolumeScale * 1000n)} m³
-        </strong>
-        . Custo:{" "}
-        <strong>{cost === undefined ? "Incompleto" : money(cost)}</strong>.
-      </p>
+      {!summary && (
+        <p>
+          Total estimado:{" "}
+          <strong>
+            {numberText(total, groutVolumeScale, 2)} L ·{" "}
+            {numberText(total, groutVolumeScale * 1000n)} m³
+          </strong>
+          . Custo:{" "}
+          <strong>{cost === undefined ? "Incompleto" : money(cost)}</strong>.
+        </p>
+      )}
     </>
   );
 }
@@ -181,7 +204,9 @@ export function GroutBudgetSummary({ model: m }: { model: Model }) {
       data-budget-section="grout"
       aria-label="Graute de preenchimento"
     >
-      <h3 tabIndex={-1}>Graute de preenchimento — microconcreto</h3>
+      <h3 id="budget-group-grout" tabIndex={-1}>
+        Graute de preenchimento — microconcreto
+      </h3>
       <p className={styles.note}>{groutInfo}</p>
       <p className={styles.note}>
         Consumos base, sem perdas embutidas. Perdas verticais e horizontais são
@@ -292,6 +317,7 @@ export function GroutBudgetSummary({ model: m }: { model: Model }) {
             total={m.report.total}
             cost={m.report.cost}
             caption="Microconcreto · resumo do projeto"
+            summary
           />
           {m.report.error && (
             <p className={styles.errorText}>{m.report.error}</p>
@@ -317,9 +343,9 @@ export function GroutBudgetDetail({
   if (!floor) return null;
   return (
     <section className={styles.quantityGroup}>
-      <h3>
+      <h4>
         Graute de preenchimento · {floor.name} · {display(floor.level)} cm
-      </h3>
+      </h4>
       {floor.partial && <p>Estimativa parcial.</p>}
       <Results
         rows={floor.rows}

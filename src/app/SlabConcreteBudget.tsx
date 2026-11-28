@@ -145,7 +145,9 @@ export function SlabConcreteBudget({
       data-budget-section="slabConcrete"
       aria-label="Concreto das lajes"
     >
-      <h3 tabIndex={-1}>Concreto</h3>
+      <h3 id="budget-group-slabConcrete" tabIndex={-1}>
+        Concreto
+      </h3>
       <p className={styles.note}>
         Informe consumo e perdas por laje. O consumo deve incluir todo o
         concreto aplicado na obra, inclusive capa e nervuras quando aplicável.

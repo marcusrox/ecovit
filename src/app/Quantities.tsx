@@ -161,18 +161,6 @@ export function Quantities({
       restoreFocus.current = false;
     }
   }, [open, busy]);
-  const selectedFloor = report.available
-    ? (report.floors.find((f) => f.id === floorId) ??
-      report.floors.find((f) => f.id === activeFloorId) ??
-      report.floors[0])
-    : undefined;
-  const consultedFloors = report.available
-    ? floorId === "all"
-      ? report.floors
-      : selectedFloor
-        ? [selectedFloor]
-        : []
-    : [];
   const documentFloors = [...doc.model.floors].sort(
     (a, b) => a.level - b.level || a.id.localeCompare(b.id),
   );
@@ -324,31 +312,37 @@ export function Quantities({
   const totals = [
     {
       label: "Subtotal de concreto",
+      target: "budget-group-slabConcrete",
       value: slabConcrete.report.cost,
       partial: false,
     },
     {
       label: "Subtotal de graute de preenchimento",
+      target: "budget-group-grout",
       value: grout.report.available ? grout.report.cost : undefined,
       partial: grout.report.available && grout.report.partial,
     },
     {
       label: "Subtotal de tijolos",
+      target: "budget-bricks-title",
       value: !invalidPrices ? budget?.total : undefined,
       partial: report.available && report.partial,
     },
     {
       label: "Subtotal de ferragens",
+      target: "budget-group-steel",
       value: steel.costs.total,
       partial: steel.report.available && steel.report.partial,
     },
     {
       label: "Subtotal de assentamento",
+      target: "budget-group-settlement",
       value: settlement.report.available ? settlement.report.total : undefined,
       partial: settlement.report.available && settlement.report.partial,
     },
     {
       label: "Subtotal de esquadrias",
+      target: "budget-group-openings",
       value: openings.report.available ? openings.report.total : undefined,
       partial: false,
     },
@@ -361,12 +355,16 @@ export function Quantities({
           : row.key === "jointing"
             ? "Subtotal de rejunte"
             : `Subtotal de impermeabilização · ${surfaceProducts.find((p) => p.key === row.key)!.label}`,
+      target: `budget-product-${row.key}`,
       value: row.cost,
       partial:
         !isConcreteProduct(row.key) &&
         surface.report.partial &&
         (surface.settings[row.key]?.percent ?? 0) > 0,
     })),
+  );
+  totals.sort((a, b) =>
+    a.label.localeCompare(b.label, "pt-BR", { sensitivity: "base" }),
   );
   const { total: materialTotal, error: materialError } = materialCosts(
     totals.map((t) => t.value),
@@ -452,6 +450,22 @@ export function Quantities({
       heading.current;
     destination?.focus({ preventScroll: true });
     destination?.scrollIntoView({ block: "center", behavior: "instant" });
+  }
+  async function locateSubtotal(target: string) {
+    const version = ++navigationVersion.current,
+      projectId = doc.project.id;
+    await Promise.all(confirmations.current);
+    if (
+      !dialog.current?.open ||
+      version !== navigationVersion.current ||
+      useStore.getState().doc?.project.id !== projectId
+    )
+      return;
+    const destination = dialog.current.querySelector<HTMLElement>(
+      `[id="${target}"]`,
+    );
+    destination?.focus({ preventScroll: true });
+    destination?.scrollIntoView({ block: "start", behavior: "instant" });
   }
   exportState.current = {
     hasDrafts:
@@ -578,14 +592,29 @@ export function Quantities({
           </div>
           <div className={styles.quantityContent} data-budget-content>
             <header className={styles.quantityMasthead}>
-              <h1
-                ref={heading}
-                tabIndex={-1}
-                id="quantities-title"
-                className={styles.quantityEyebrow}
-              >
-                Orçamento preliminar
-              </h1>
+              <div className={styles.quantityTitleRow}>
+                <h1
+                  ref={heading}
+                  tabIndex={-1}
+                  id="quantities-title"
+                  className={styles.quantityEyebrow}
+                >
+                  Orçamento preliminar
+                </h1>
+                <p
+                  data-print-omit
+                  role="status"
+                  aria-live="polite"
+                  className={styles.quantitySaveStatus}
+                  aria-label="Salvamento do orçamento"
+                >
+                  {priceSaving || saved === "saving"
+                    ? "Salvando orçamento…"
+                    : saved === "saved"
+                      ? "Salvo · orçamento no projeto"
+                      : `Não salvo. ${saveMessage} Feche o orçamento para acessar a recuperação do salvamento.`}
+                </p>
+              </div>
               <h2>{doc.project.name}</h2>
               <p className={styles.quantityMetadata}>
                 Tijolo base: {display(doc.project.base.length)} ×{" "}
@@ -602,6 +631,7 @@ export function Quantities({
                 pavimento e fiada.
               </p>
             </header>
+
             <p data-print-omit className={styles.note}>
               O relatório inclui todos os pavimentos e os valores confirmados
               nos campos, independentemente do filtro da consulta.
@@ -657,7 +687,20 @@ export function Quantities({
                 {totals.map((t) => (
                   <div key={t.label}>
                     <dt>
-                      {t.label}
+                      {printing ? (
+                        t.label
+                      ) : (
+                        <a
+                          className={styles.subtotalLink}
+                          href={`#${t.target}`}
+                          onClick={(event) => {
+                            event.preventDefault();
+                            void locateSubtotal(t.target);
+                          }}
+                        >
+                          {t.label}
+                        </a>
+                      )}
                       {t.partial ? " · parcial" : ""}
                     </dt>
                     <dd>
@@ -735,6 +778,13 @@ export function Quantities({
                   Ver diagnósticos
                 </button>
               )}
+              <SettlementBudgetSummary model={settlement} />
+              <SlabConcreteBudget model={slabConcrete} />
+              <OpeningBudgetSummary model={openings} />
+              <SteelBudgetSummary model={steel} />
+              <GroutBudgetSummary model={grout} />
+              <SurfaceBudgetSummary model={surface} concrete />
+              <SurfaceBudgetSummary model={surface} />
               <section
                 className={styles.quantityGroup}
                 aria-labelledby="budget-bricks-title"
@@ -773,13 +823,7 @@ export function Quantities({
                     Saia do campo ou pressione Enter para salvar a edição.
                   </span>
                 </p>
-                <p data-print-omit role="status" aria-live="polite">
-                  {priceSaving || saved === "saving"
-                    ? "Salvando orçamento…"
-                    : saved === "saved"
-                      ? "Salvo · orçamento no projeto"
-                      : `Não salvo. ${saveMessage} Feche o orçamento para acessar a recuperação do salvamento.`}
-                </p>
+
                 {lossError && (
                   <p role="alert" className={styles.errorText}>
                     {lossError}
@@ -915,13 +959,6 @@ export function Quantities({
                     </p>
                   )}
               </section>
-              <SteelBudgetSummary model={steel} />
-              <SettlementBudgetSummary model={settlement} />
-              <OpeningBudgetSummary model={openings} />
-              <SlabConcreteBudget model={slabConcrete} />
-              <GroutBudgetSummary model={grout} />
-              <SurfaceBudgetSummary model={surface} />
-              <SurfaceBudgetSummary model={surface} concrete />
             </section>
             {!printing && (
               <button
@@ -975,126 +1012,108 @@ export function Quantities({
                   ))}
                 </select>
               </label>
-              {consultedDocumentFloors.map((f) => (
-                <GroutBudgetDetail
-                  key={`grout:${f.id}`}
-                  model={grout}
-                  floorId={f.id}
-                />
-              ))}
-              {openings.report.available &&
-                consultedDocumentFloors.map((f) => (
-                  <OpeningBudgetDetail
-                    key={`openings:${f.id}`}
-                    report={
-                      openings.report as Extract<
-                        typeof openings.report,
-                        { available: true }
-                      >
-                    }
-                    floorId={f.id}
-                  />
-                ))}
-              {consultedDocumentFloors.map((f) => (
-                <SurfaceBudgetDetail
-                  key={`surface:${f.id}`}
-                  model={surface}
-                  floorId={f.id}
-                />
-              ))}
-              {consultedDocumentFloors.map((f) => (
-                <SurfaceBudgetDetail
-                  key={`concrete:${f.id}`}
-                  model={surface}
-                  floorId={f.id}
-                  concrete
-                />
-              ))}
-              {report.available && consultedFloors.length > 0 && (
-                <>
-                  <p>
-                    {floorId === "all"
-                      ? "Todos os pavimentos"
-                      : `${selectedFloor!.name} · ${display(selectedFloor!.level)} cm`}
-                    {consultedFloors.some((f) => f.partial)
-                      ? " · Parcial — há pendências"
-                      : ""}
-                    . Quantidades geométricas, sem perdas.
-                  </p>
-                  {consultedFloors.map((floor) => (
-                    <SettlementBudgetDetail
-                      key={`settlement:${floor.id}`}
-                      model={settlement}
-                      floorId={floor.id}
-                    />
-                  ))}
-                  {consultedFloors.map((floor) => (
-                    <SteelBudgetDetail
-                      key={floor.id}
-                      model={steel}
-                      floorId={floor.id}
-                    />
-                  ))}
-                  <div
-                    className={styles.quantityTable}
-                    tabIndex={0}
-                    role="region"
-                    aria-label="Peças por fiada"
+              {consultedDocumentFloors.map((f, index) => {
+                const floor = report.available
+                  ? report.floors.find((result) => result.id === f.id)
+                  : undefined;
+                return (
+                  <section
+                    key={f.id}
+                    className={styles.budgetFloor}
+                    data-budget-floor={f.id}
+                    aria-labelledby={`budget-floor-${f.id}`}
                   >
-                    <table>
-                      <caption>Fiadas locais</caption>
-                      <thead>
-                        <tr>
-                          <th scope="col">Pavimento</th>
-                          <th scope="col">Fiada</th>
-                          {pieceKinds.map((kind) => (
-                            <th scope="col" key={kind}>
-                              {pieceLabels[kind]}
-                            </th>
-                          ))}
-                          <th scope="col">Total</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {consultedFloors.flatMap((floor) =>
-                          floor.courses.map((c) => (
-                            <tr key={`${floor.id}:${c.number}`}>
-                              <th scope="row">
-                                {floor.name} · {display(floor.level)} cm
-                              </th>
-                              <td>{c.number}</td>
-                              <CountCells counts={c.counts} />
-                            </tr>
-                          )),
+                    <h3 id={`budget-floor-${f.id}`}>
+                      {f.name} · {display(f.level)} cm
+                      {floor?.partial ? " · Parcial — há pendências" : ""}
+                    </h3>
+                    {floor && (
+                      <SettlementBudgetDetail
+                        model={settlement}
+                        floorId={f.id}
+                      />
+                    )}
+                    {openings.report.available && (
+                      <OpeningBudgetDetail
+                        report={openings.report}
+                        floorId={f.id}
+                      />
+                    )}
+                    {floor && (
+                      <SteelBudgetDetail model={steel} floorId={f.id} />
+                    )}
+                    <GroutBudgetDetail model={grout} floorId={f.id} />
+                    <SurfaceBudgetDetail
+                      model={surface}
+                      floorId={f.id}
+                      concrete
+                    />
+                    <SurfaceBudgetDetail model={surface} floorId={f.id} />
+                    {floor && (
+                      <>
+                        <p>Quantidades geométricas, sem perdas.</p>
+                        <div
+                          className={styles.quantityTable}
+                          tabIndex={0}
+                          role="region"
+                          aria-label="Peças por fiada"
+                        >
+                          <table>
+                            <caption>Fiadas locais</caption>
+                            <thead>
+                              <tr>
+                                <th scope="col">Pavimento</th>
+                                <th scope="col">Fiada</th>
+                                {pieceKinds.map((kind) => (
+                                  <th scope="col" key={kind}>
+                                    {pieceLabels[kind]}
+                                  </th>
+                                ))}
+                                <th scope="col">Total</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {floor.courses.map((c) => (
+                                <tr key={c.number}>
+                                  <th scope="row">
+                                    {floor.name} · {display(floor.level)} cm
+                                  </th>
+                                  <td>{c.number}</td>
+                                  <CountCells counts={c.counts} />
+                                </tr>
+                              ))}
+                            </tbody>
+                            <tfoot>
+                              <tr>
+                                <th scope="row" colSpan={2}>
+                                  Total do pavimento
+                                </th>
+                                <CountCells counts={floor.counts} />
+                              </tr>
+                              {floorId === "all" &&
+                                consultedDocumentFloors.length > 1 &&
+                                index === consultedDocumentFloors.length - 1 &&
+                                report.available && (
+                                  <tr>
+                                    <th scope="row" colSpan={2}>
+                                      Total dos pavimentos
+                                    </th>
+                                    <CountCells counts={report.counts} />
+                                  </tr>
+                                )}
+                            </tfoot>
+                          </table>
+                        </div>
+                        {!floor.courses.length && (
+                          <p>
+                            Este pavimento não tem fiadas. Quantidades zero.
+                          </p>
                         )}
-                      </tbody>
-                      <tfoot>
-                        <tr>
-                          <th scope="row" colSpan={2}>
-                            {floorId === "all"
-                              ? "Total dos pavimentos"
-                              : "Total do pavimento"}
-                          </th>
-                          <CountCells
-                            counts={
-                              floorId === "all"
-                                ? report.counts
-                                : selectedFloor!.counts
-                            }
-                          />
-                        </tr>
-                      </tfoot>
-                    </table>
-                  </div>
-                  {!consultedFloors.some((f) => f.courses.length) && (
-                    <p>
-                      {floorId === "all"
-                        ? "Estes pavimentos não têm fiadas. Quantidades zero."
-                        : "Este pavimento não tem fiadas. Quantidades zero."}
-                    </p>
-                  )}
-                </>
-              )}
+                      </>
+                    )}
+                  </section>
+                );
+              })}
             </section>
           </div>
         </dialog>

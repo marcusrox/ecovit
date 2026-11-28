@@ -71,6 +71,26 @@ export function concreteFixture(): Project {
   return doc;
 }
 
+it("T-042 apresenta subtotal de bases e lajes no rodapé da compra compartilhada com PDF", () => {
+  const doc = concreteFixture();
+  const footer = () =>
+    renderBudgetMarkup(doc).match(
+      /data-budget-section="concrete"[\s\S]*?<caption>Compra consolidada do projeto<\/caption>[\s\S]*?<tfoot>([\s\S]*?)<\/tfoot>/,
+    )![1];
+  expect(footer()).toContain(
+    "Subtotal de impermeabilização de base de paredes e lajes",
+  );
+  expect(footer()).toContain("R$ 500,00");
+  doc.project.surface!.wallBase!.price = 0;
+  doc.project.surface!.slabs!.price = 0;
+  expect(footer()).toContain("R$ 0,00");
+  delete doc.project.surface!.slabs!.price;
+  expect(footer()).toContain("Incompleto");
+  expect(renderBudgetMarkup(doc)).not.toContain(
+    "<p>Subtotal de impermeabilização de base de paredes e lajes",
+  );
+});
+
 it("T-042 calcula os exemplos sem descontar vãos nas bases, sem margem nas lajes e com compras separadas", () => {
   const doc = concreteFixture();
   doc.model.openings = [

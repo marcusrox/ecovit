@@ -75,6 +75,221 @@ async function snapshot(page: Page) {
   });
 }
 test(
+  "Orçamento usa subtotais como índice alfabético com foco e mesma ordem no PDF",
+  { tag: "@interface" },
+  async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 680 });
+    const dialog = await fixture(page);
+    await expect(
+      dialog.getByRole("status").filter({ hasText: "Salvo" }),
+    ).toBeVisible();
+    await expect(
+      dialog.getByRole("textbox", {
+        name: "Preço unitário de Inteiro",
+        exact: true,
+      }),
+    ).toBeEnabled();
+    const before = await snapshot(page),
+      url = page.url();
+    const totals = dialog.locator('dl[aria-label="Totais dos materiais"]');
+    const links = totals.getByRole("link");
+    const names = await links.allTextContents();
+    expect(names).toHaveLength(10);
+    expect(names).toEqual(
+      [...names].sort((a, b) =>
+        a.localeCompare(b, "pt-BR", { sensitivity: "base" }),
+      ),
+    );
+    expect(await totals.locator("dt").last().textContent()).toMatch(
+      /^Total dos materiais orçados/,
+    );
+    for (let i = 0; i < names.length; i++) {
+      const link = links.nth(i),
+        id = (await link.getAttribute("href"))!.slice(1);
+      if (i % 2) {
+        await link.focus();
+        await link.press("Enter");
+      } else await link.click();
+      const target = dialog.locator(`[id="${id}"]`);
+      await expect(target).toBeFocused();
+      const box = await target.boundingBox();
+      expect(box!.y).toBeGreaterThanOrEqual(80);
+      expect(box!.y).toBeLessThan(500);
+    }
+    expect(page.url()).toBe(url);
+    expect(await snapshot(page)).toBe(before);
+    const report = await page.evaluate(async () => {
+      const path = "/src/app/budget-report/model.ts",
+        state = "/src/state/store.ts";
+      return (await import(path)).prepareBudgetReport(
+        (await import(state)).useStore.getState().doc,
+        new Date(),
+        false,
+      );
+    });
+    const summary = report.blocks.find(
+      (b: { kind: string; summary?: boolean }) =>
+        b.kind === "table" && b.summary,
+    );
+    expect(summary.rows.slice(0, -1).map((row: string[]) => row[0])).toEqual(
+      names,
+    );
+    const headings = report.blocks
+      .filter((b: { kind: string }) => b.kind === "heading")
+      .map((b: { text: string }) => b.text);
+    const ordered = [
+      "Material de assentamento",
+      "Concreto",
+      "Esquadrias do projeto",
+      "Ferragens do projeto",
+      "Graute de preenchimento — microconcreto",
+      "Impermeabilização de base de paredes e lajes",
+      "Impermeabilizante de superfície de paredes e rejunte",
+      "Tijolos do Projeto",
+    ];
+    const positions = ordered.map((name) => headings.indexOf(name));
+    expect(positions.every((p) => p >= 0)).toBe(true);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    await links.first().focus();
+    await page.setViewportSize({ width: 900, height: 680 });
+    await totals.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: ".tools/logs/budget-order.png" });
+    const download = page.waitForEvent("download");
+    await dialog
+      .getByRole("button", { name: "Baixar orçamento em PDF" })
+      .click();
+    const file = await download;
+    expect(
+      (await readFile((await file.path())!)).subarray(0, 5).toString(),
+    ).toBe("%PDF-");
+  },
+);
+
+test(
+  "Orçamento mostra salvamento geral durante edição e reúne os pavimentos no filtro e PDF",
+  { tag: "@interface" },
+  async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 680 });
+    const dialog = await fixture(page);
+    const status = dialog.getByRole("status", {
+      name: "Salvamento do orçamento",
+    });
+    await expect(status).toContainText("Salvo");
+    await expect(status).toBeInViewport();
+    const titleBox = await dialog.locator("#quantities-title").boundingBox();
+    const initialStatusBox = await status.boundingBox();
+    const titleRowBox = await dialog
+      .locator("#quantities-title")
+      .locator("..")
+      .boundingBox();
+    expect(initialStatusBox!.x).toBeGreaterThanOrEqual(
+      titleBox!.x + titleBox!.width,
+    );
+    expect(initialStatusBox!.y + initialStatusBox!.height).toBeLessThanOrEqual(
+      titleBox!.y + titleBox!.height + 4,
+    );
+    expect(
+      Math.abs(
+        initialStatusBox!.x +
+          initialStatusBox!.width -
+          titleRowBox!.x -
+          titleRowBox!.width,
+      ),
+    ).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: ".tools/logs/budget-save-title.png" });
+    const link = dialog.getByRole("link", {
+      name: "Subtotal de assentamento",
+      exact: true,
+    });
+    await link.click();
+    const price = dialog.getByRole("textbox", {
+      name: "Preço de Argamassa AC1 (R$/saco de 20 kg)",
+      exact: true,
+    });
+    await expect(price).toBeEnabled();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api/projects/*", async (route) => {
+      if (route.request().method() === "PUT") await gate;
+      await route.continue();
+    });
+    try {
+      await price.fill("31");
+      await price.press("Enter");
+      await expect(status).toContainText("Salvando orçamento");
+      await expect(status).not.toBeInViewport();
+    } finally {
+      release();
+    }
+    await expect(status).toContainText("Salvo");
+    await page.unroute("**/api/projects/*");
+    const before = await snapshot(page);
+    await dialog
+      .getByRole("link", { name: "Subtotal de tijolos", exact: true })
+      .click();
+    await expect(status).not.toBeInViewport();
+    const statusBox = await status.boundingBox(),
+      bricksBox = await dialog.locator("#budget-bricks-title").boundingBox();
+    expect(statusBox!.y + statusBox!.height).toBeLessThanOrEqual(bricksBox!.y);
+    await dialog.getByRole("button", { name: "Exibir detalhamento" }).click();
+    const filter = dialog.getByLabel("Pavimento da consulta");
+    await filter.selectOption("all");
+    const detail = dialog.locator("#budget-detail"),
+      floors = detail.locator("[data-budget-floor]");
+    await expect(floors).toHaveCount(4);
+    const names = await floors.locator(":scope > h3").allTextContents();
+    for (const floor of await floors.all()) {
+      const titles = await floor
+        .getByRole("heading", { level: 4 })
+        .allTextContents();
+      expect(titles).toHaveLength(6);
+      expect(titles[0]).toMatch(/^Assentamento/);
+      expect(titles[1]).toMatch(/^Esquadrias/);
+      expect(titles[2]).toMatch(/^Ferragens/);
+      expect(titles[3]).toMatch(/^Graute de preenchimento/);
+      expect(titles[4]).toMatch(/^Impermeabilização de base/);
+      expect(titles[5]).toMatch(/^Impermeabilizante de superfície/);
+    }
+    await expect(
+      detail.getByText("Total dos pavimentos", { exact: true }),
+    ).toHaveCount(1);
+    const options = await filter
+      .locator("option")
+      .evaluateAll((options) =>
+        options.map((o) => (o as HTMLOptionElement).value),
+      );
+    await filter.selectOption(options[2]);
+    await expect(floors).toHaveCount(1);
+    await expect(floors.locator(":scope > h3")).toHaveText(names[1]);
+    expect(await snapshot(page)).toBe(before);
+    const report = await page.evaluate(async () => {
+      const path = "/src/app/budget-report/model.ts",
+        state = "/src/state/store.ts";
+      return (await import(path)).prepareBudgetReport(
+        (await import(state)).useStore.getState().doc,
+        new Date(),
+        false,
+      );
+    });
+    const headings = report.blocks
+      .filter((b: { kind: string }) => b.kind === "heading")
+      .map((b: { text: string }) => b.text);
+    const positions = names.map((name) => headings.indexOf(name));
+    expect(positions.every((i) => i >= 0)).toBe(true);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    expect(
+      report.blocks.some((b: { text?: string }) =>
+        b.text?.includes("Salvo · orçamento"),
+      ),
+    ).toBe(false);
+    await floors.first().scrollIntoViewIfNeeded();
+    await page.screenshot({ path: ".tools/logs/budget-floors.png" });
+  },
+);
+
+test(
   "T-038 baixa PDF A4 completo apesar do filtro e preserva projeto e somente leitura",
   { tag: "@fluxo" },
   async ({ page }) => {

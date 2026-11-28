@@ -638,8 +638,11 @@ test(
     await modal.getByRole("button", { name: "Exibir detalhamento" }).click();
     await filter.selectOption("all");
     const courses = modal.getByRole("region", { name: "Peças por fiada" });
+    await expect(courses).toHaveCount(4);
     await expect(
-      courses.getByRole("columnheader", { name: "Pavimento", exact: true }),
+      courses
+        .first()
+        .getByRole("columnheader", { name: "Pavimento", exact: true }),
     ).toBeVisible();
     await expect(courses.locator("tbody tr")).toHaveCount(6);
     await expect(
@@ -648,13 +651,12 @@ test(
     await expect(
       courses.locator("tbody tr th").filter({ hasText: "Superior" }),
     ).toHaveCount(3);
-    await expect(courses.locator("tfoot td")).toHaveText([
-      "22",
-      "4",
-      "0",
-      "0",
-      "26",
-    ]);
+    await expect(
+      courses
+        .locator("tfoot tr")
+        .filter({ hasText: "Total dos pavimentos" })
+        .locator("td"),
+    ).toHaveText(["22", "4", "0", "0", "26"]);
     await expect(
       modal.getByRole("region", { name: "Ferragens do pavimento consultado" }),
     ).toHaveCount(4);
@@ -691,7 +693,7 @@ test(
       name: "Voltar ao desenho",
     });
     const closeBefore = await floatingReturn.boundingBox();
-    await courses.scrollIntoViewIfNeeded();
+    await courses.last().scrollIntoViewIfNeeded();
     const closeAfter = await floatingReturn.boundingBox();
     expect(closeBefore).not.toBeNull();
     expect(closeAfter).not.toBeNull();

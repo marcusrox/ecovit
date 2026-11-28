@@ -5,6 +5,7 @@ import { addFloor } from "../src/domain/floors";
 import { generate } from "../src/domain/composition";
 import { surfaceBudget, parseSurfaceField } from "../src/domain/surface-budget";
 import { assignedAreaScale } from "../src/domain/settlement-budget";
+import { renderBudgetMarkup } from "../src/app/budget-report/model";
 import {
   incorporatePrices,
   withProjectPrice,
@@ -52,6 +53,32 @@ function fixture(areas = [100]) {
   };
   return doc;
 }
+it("Impermeabilizante e rejunte mantêm custos separados sem subtotal conjunto na tabela e no PDF", () => {
+  const doc = fixture();
+  doc.project.surface = {
+    waterproofing: { percent: 5000, yield: 30000, price: 15000 },
+    jointing: { percent: 4500, yield: 20000, price: 8000 },
+  };
+  const markup = () => renderBudgetMarkup(doc);
+  const section = () =>
+    markup().match(/data-budget-section="surface"([\s\S]*?)<\/section>/)![1];
+  expect(section()).not.toContain("<tfoot>");
+  expect(markup()).not.toContain(
+    "Subtotal de impermeabilizante de superfície de paredes e rejunte",
+  );
+  expect(section()).toContain("R$ 600,00");
+  expect(section()).toContain("R$ 400,00");
+  expect(markup()).toContain(
+    "Subtotal de impermeabilização · superfície de paredes",
+  );
+  expect(markup()).toContain("Subtotal de rejunte");
+  delete doc.project.surface.jointing!.price;
+  expect(section()).toContain("Incompleto");
+  doc.project.surface.waterproofing!.percent = 0;
+  doc.project.surface.jointing!.percent = 0;
+  expect(section()).toContain("R$ 0,00");
+});
+
 it("T-040: duas faces, percentuais independentes, compra global e exemplos de custo", () => {
   const doc = fixture();
   doc.project.surface = {

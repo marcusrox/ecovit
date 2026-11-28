@@ -232,10 +232,9 @@ it("PDF compartilha os motivos da captura, sem ações interativas ou consulta d
   doc.project.surface = { waterproofing: { percent: 10000 } };
   const before = structuredClone(doc);
   const markup = renderBudgetMarkup(doc);
-  const summary = markup.slice(
-    markup.indexOf('aria-labelledby="budget-issues-title"'),
-    markup.indexOf('aria-labelledby="budget-bricks-title"'),
-  );
+  const summary = markup.match(
+    /<section[^>]*aria-labelledby="budget-issues-title"[^>]*>([\s\S]*?)<\/section>/,
+  )![1];
   for (const issue of budgetIssues(input(doc))) {
     expect(summary).toContain(issue.label);
     expect(summary).toContain(issue.reason);
