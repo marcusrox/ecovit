@@ -1,5 +1,17 @@
 # Ecovit — Caderno técnico
 
+## Telhados retangulares — T-046
+
+Convenção geométrica de representação, sem dimensionamento ou comprovação de apoio. Base retangular alinhada aos eixos; comprimento/largura, altura relativa e beirais em 0,1 mm, inclinação em centésimos de %. Coordenadas da base admitem meia unidade interna para preservar exatamente giro de 90° pelo centro quando as dimensões têm paridades diferentes. A entrada de dimensões continua com precisão de 0,01 cm. Giro horário transforma lados e orientação junto com a base; quatro giros são identidade.
+
+No redimensionamento por alça, quantizar as dimensões à unidade interna em relação ao canto oposto fixo, inclusive quando esse canto possui meia unidade após giro. Derivar a posição do canto móvel dessas dimensões, sem arredondar a posição fixa. Não inverter os lados ao ultrapassar o canto oposto: a dimensão deve continuar positiva e a associação dos beirais às bordas permanece. Essa quantização aplica-se ao gesto por ponteiro, sem arredondar campos numéricos digitados.
+
+Para base [x,x+w] × [y,y+d], altura h e inclinação s=p/10000, os quatro planos candidatos são h+s(X-x), h+s(x+w-X), h+s(Y-y), h+s(y+d-Y). Uma água usa somente o plano do lado baixo escolhido. Duas águas usam os dois planos opostos perpendiculares à cumeeira. Quatro águas usam os quatro. A superfície é o mínimo dos planos ativos, inclusive fora da base. Recortar cada plano pelas desigualdades em que ele é mínimo e pelo retângulo expandido pelos quatro beirais; isso define faces sem lacunas ou duplicações de área. Encontros são interseções das faces, não extensão arbitrária de diagonais. Base quadrada com quatro águas tem ápice em ponto.
+
+Exemplos: largura 400 cm e 25% dão elevação de 100 cm em uma água ou 50 cm em duas águas simétricas. Beiral de 60 cm na direção da descida reduz 15 cm na borda. Em quatro águas de base 800 × 600 cm, h=300 cm, p=25%, cumeeira está em 375 cm; com beirais todos de 60 cm o contorno externo está em 285 cm. Com beiral esquerdo zero, superior 40 cm e direito 80 cm, os planos prolongados mantêm a cumeeira e as alturas nos cantos são determinadas pelo menor plano (um canto pode ficar abaixo da altura nominal de uma das bordas). Não gerar fechamento vertical para compensar diferenças.
+
+Perfil é projeção ortográfica lateral das faces, com remoção de linhas ocultas pela superfície mais próxima ao observador, escala igual nos eixos e escolha X/Y e sentido. Não é seção. Cotas derivam da mesma superfície da planta. Validar coordenadas e alturas globais contra LIMIT; usar limites de aritmética segura para produtos intermediários. Limites são computacionais, sem valores mínimos estruturais ou recomendação de inclinação.
+
 ## Estimativa de concreto de lajes — T-044
 
 Usar a área horizontal líquida de CT-13 (contorno menos aberturas), sem descontar faixas de paredes. Volume base em m³ = área m² × consumo L/m² ÷ 1000; estimado = base × (1 + perdas/100); custo = estimado × preço R$/m³. Exemplo aritmético: 100 m² × 60 L/m² = 6 m³; 5% resulta em 6,30 m³ e R$3.150,00 a R$500/m³; 0% resulta em 6 m³ e R$3.000,00. Sem arredondamento intermediário; centavos por linha e soma conciliada no subtotal.

@@ -221,6 +221,27 @@ export function FiadaToolbar({
       >
         Fiada
       </button>
+      <button
+        disabled={s.busy}
+        aria-pressed={s.mode === "roof"}
+        onClick={() =>
+          s.inspect({
+            mode: "roof",
+            preview: null,
+            groutMode: false,
+            groutCell: null,
+            wallViewOpen: false,
+            pendingOpening: null,
+            slabDraft: null,
+            textDraft: null,
+            terrainDraft: null,
+            furnitureDraft: null,
+            imageDraft: null,
+          })
+        }
+      >
+        Telhado
+      </button>
     </div>
   );
 }

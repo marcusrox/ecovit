@@ -31,6 +31,7 @@ import {
   validatePriceSources,
 } from "../domain/price-references";
 import { validateSlab } from "../domain/slabs";
+import { validateRoof } from "../domain/roofs";
 import {
   LIMIT,
   bounds,
@@ -546,6 +547,52 @@ const schema = z
             })
             .strict(),
         ),
+        roofs: z
+          .array(
+            z
+              .object({
+                id,
+                floorId: id,
+                name: z.string().trim().min(1).max(100),
+                x: z
+                  .number()
+                  .finite()
+                  .refine(
+                    (n) => Number.isSafeInteger(n * 2) && Math.abs(n) <= LIMIT,
+                  ),
+                y: z
+                  .number()
+                  .finite()
+                  .refine(
+                    (n) => Number.isSafeInteger(n * 2) && Math.abs(n) <= LIMIT,
+                  ),
+                width: integer.positive(),
+                depth: integer.positive(),
+                kind: z.enum(["shed", "gable", "hip"]),
+                orientation: z.enum([
+                  "left",
+                  "right",
+                  "top",
+                  "bottom",
+                  "x",
+                  "y",
+                  "auto",
+                ]),
+                height: integer.nonnegative(),
+                pitch: integer.positive(),
+                eaves: z
+                  .object({
+                    left: integer.nonnegative(),
+                    right: integer.nonnegative(),
+                    top: integer.nonnegative(),
+                    bottom: integer.nonnegative(),
+                  })
+                  .strict(),
+              })
+              .strict(),
+          )
+          .max(10000)
+          .default([]),
         slabs: z
           .array(
             z
@@ -1265,6 +1312,13 @@ export function validateProject(
     value.schemaVersion === 39
   )
     value = { ...value, schemaVersion: 40 };
+  if (
+    value &&
+    typeof value === "object" &&
+    "schemaVersion" in value &&
+    value.schemaVersion === 40
+  )
+    value = { ...value, schemaVersion: 41 };
   const parsed = schema.safeParse(value);
   if (!parsed.success)
     throw new Error("Arquivo inválido: estrutura ou conteúdo não suportados.");
@@ -1301,6 +1355,12 @@ export function validateProject(
   )
     throw new Error("Arquivo inválido: concreto de lajes em formato anterior.");
   // Old results are disposable; never weaken validation of the drawing or of current snapshots.
+  if (
+    typeof sourceFormat === "number" &&
+    sourceFormat < 41 &&
+    parsed.data.model.roofs.length
+  )
+    throw new Error("Arquivo inválido: telhados em formato anterior.");
   const doc = (
     parsed.data.generated && parsed.data.generated.convention !== "nominal-v14"
       ? {
@@ -1394,6 +1454,12 @@ export function validateProject(
       throw new Error("Etiqueta com referência ou pavimento inválido.");
   }
   const slabFloors = new Set<string>();
+  for (const roof of doc.model.roofs ?? []) {
+    take(roof.id);
+    const floor = floors.get(roof.floorId);
+    if (!floor) throw new Error("Telhado com pavimento ausente.");
+    validateRoof(roof, floor.level);
+  }
   let lastSlabFloor = -1;
   for (const slab of doc.model.slabs) {
     take(slab.id);
@@ -1518,6 +1584,7 @@ export function importedCopy(doc: Project): Project {
     model: {
       ...doc.model,
       floors: doc.model.floors.map((floor) => ({ ...floor })),
+      roofs: (doc.model.roofs ?? []).map((roof) => structuredClone(roof)),
       texts: doc.model.texts.map((t) => ({ ...t })),
       slabs: doc.model.slabs.map((slab) => ({
         ...slab,

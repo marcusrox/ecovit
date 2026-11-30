@@ -23,6 +23,7 @@ import { assetPath } from "../../server/projects";
 import { createProject, makeWall } from "../../src/domain/project";
 import { dehydrate } from "../../src/persistence/remote-document";
 import { generate } from "../../src/domain/composition";
+import { rotateRoof, type Roof } from "../../src/domain/roofs";
 import {
   priceItemKey,
   projectPriceItems,
@@ -746,6 +747,73 @@ describe("M12 — API com PostgreSQL 18.0 real", () => {
     expect(copy.json().doc.model.openings[0].material).toEqual(
       doc.model.openings[0].material,
     );
+  });
+
+  it("T-046 API preserva telhados e cópia e rejeita intenção inválida sem alterar revisão", async () => {
+    const user = await login("telhados@example.com");
+    const doc = createProject("Telhados API", {
+      length: 2500,
+      width: 1250,
+      height: 700,
+    });
+    const roof: Roof = rotateRoof({
+      id: randomUUID(),
+      floorId: doc.model.floors[0].id,
+      name: "Casa",
+      x: 0,
+      y: 0,
+      width: 40001,
+      depth: 30000,
+      kind: "hip",
+      orientation: "auto",
+      height: 30000,
+      pitch: 2500,
+      eaves: { left: 0, right: 8000, top: 4000, bottom: 2000 },
+    });
+    doc.model.roofs = [roof];
+    const url = `/api/projects/${doc.project.id}`;
+    const created = await app.inject({
+      method: "POST",
+      url,
+      headers: headers(user),
+      payload: { ...body(), doc: dehydrate(doc, {}) },
+    });
+    expect(created.statusCode, created.body).toBe(200);
+    const revision = created.json().revision;
+    for (const invalid of [
+      { ...doc, model: { ...doc.model, roofs: [{ ...roof, pitch: 0 }] } },
+      {
+        ...doc,
+        model: { ...doc.model, roofs: [{ ...roof, floorId: randomUUID() }] },
+      },
+      { ...doc, model: { ...doc.model, roofs: [roof, roof] } },
+      { ...dehydrate(doc, {}), schemaVersion: 40 },
+    ]) {
+      const rejected = await app.inject({
+        method: "PUT",
+        url,
+        headers: headers(user),
+        payload: { ...body(revision), doc: invalid },
+      });
+      expect(rejected.statusCode, rejected.body).toBe(422);
+    }
+    const stored = await app.inject({ url, headers: headers(user) });
+    expect(stored.json().revision).toBe(revision);
+    expect(stored.json().doc.model.roofs).toEqual([roof]);
+    const newId = randomUUID();
+    const copied = await app.inject({
+      method: "POST",
+      url: `${url}/duplicate`,
+      headers: headers(user),
+      payload: { ...body(revision), newId, name: "Cópia dos telhados" },
+    });
+    expect(copied.statusCode, copied.body).toBe(200);
+    const copy = await app.inject({
+      url: `/api/projects/${newId}`,
+      headers: headers(user),
+    });
+    expect(copy.json().doc.schemaVersion).toBe(CURRENT_PROJECT_FORMAT);
+    expect(copy.json().doc.model.roofs).toEqual([roof]);
   });
 
   it("T-035 preserva assentamento na API e cópia e recusa configurações inválidas sem alterar a revisão", async () => {

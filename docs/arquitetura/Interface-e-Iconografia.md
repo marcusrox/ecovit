@@ -1,5 +1,9 @@
 # Interface e iconografia
 
+## Modo Telhado — T-046
+
+Modo textual junto a Planta/Fiada; criar usa Icon/roof→House já disponível no catálogo. Seleção, giro, cópia e exclusão reutilizam ícones centrais. Painel lateral compacto com nome, base/dimensões, tipo explícito, orientação, altura, inclinação e quatro beirais. Campos de beiral destacam sua borda na planta; base tracejada, faces em terracota e setas de queda distinguem os elementos. Erros associados aos campos; controles HTML permitem consulta por teclado. Perfil lateral com direção X/Y e Inverter observação identifica sentido/unidades e alturas, sem distorcer escala vertical. Não usar cor como único indicador de seleção/erro ou supor altura/inclinação inicial. Resolver rascunho por diálogo nativo modal, com retorno ao editor e opção de continuar editando.
+
 ## Cores da vista construtiva — T-045
 
 Em Planta, as propriedades da parede selecionada oferecem acesso discreto à vista construtiva ao lado do título, somente com `Icon/wallConstruction→ScanEye`, dica por mouse/foco e nome acessível. O botão permite consulta em somente leitura, respeita processamento e não aparece nas propriedades do pavimento ou de outros elementos. Em Fiada, usar o mesmo ícone junto ao texto existente. Sem botão global novo; retorno e navegação pertencem a Editor e interação.

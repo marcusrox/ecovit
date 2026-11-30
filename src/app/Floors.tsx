@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { addFloor, duplicateFloor, removeFloor } from "../domain/floors";
 import { cm, display } from "../domain/project";
 import { useStore } from "../state/store";
+import { deferRoofTransition } from "../state/roof-transition";
 import { Icon } from "../ui/Icon";
 import styles from "../ui/App.module.css";
 
@@ -29,6 +30,7 @@ export function FloorControls({
     if (dialog) form.current?.querySelector("input")?.focus();
   }, [dialog]);
   const begin = (kind: "new" | "copy", button: HTMLButtonElement) => {
+    if (deferRoofTransition(() => begin(kind, button))) return;
     opener.current = button;
     setDialog(kind);
     setName(kind === "copy" ? `${floor.name} (cópia)` : "Novo pavimento");

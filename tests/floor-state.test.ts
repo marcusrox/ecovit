@@ -21,12 +21,100 @@ import {
 } from "../src/domain/floors";
 import { useStore } from "../src/state/store";
 import { putSlab, translateSlab } from "../src/domain/slabs";
+import { setRoof, type Roof } from "../src/domain/roofs";
 import {
   validateProject,
   parseFile,
   serializeFile,
 } from "../src/persistence/files";
 const save = vi.mocked(saveProject);
+it("T-046 confirma telhados sem recalcular alvenaria, conserva histórico e falha recuperável", async () => {
+  await opened();
+  const before = useStore.getState().doc!;
+  const roof: Roof = {
+    id: crypto.randomUUID(),
+    floorId: before.model.floors[0].id,
+    name: "Casa",
+    x: 0,
+    y: 0,
+    width: 40000,
+    depth: 30000,
+    kind: "hip",
+    orientation: "auto",
+    height: 30000,
+    pitch: 2500,
+    eaves: { left: 0, right: 6000, top: 6000, bottom: 0 },
+  };
+  const spy = vi.spyOn(engine, "generate");
+  await useStore.getState().commit(setRoof(before, roof), "roof");
+  expect(useStore.getState().doc!.model.roofs).toEqual([roof]);
+  expect(useStore.getState().doc!.generated).toEqual(before.generated);
+  expect(spy).not.toHaveBeenCalled();
+  await useStore.getState().undo();
+  expect(useStore.getState().doc!.model.roofs).toEqual([]);
+  await useStore.getState().undo(true);
+  expect(useStore.getState().doc!.model.roofs).toEqual([roof]);
+  save.mockRejectedValueOnce(new Error("Falha de teste"));
+  await useStore
+    .getState()
+    .commit(
+      setRoof(useStore.getState().doc!, { ...roof, height: 32000 }),
+      "roof",
+    );
+  expect(useStore.getState().saved).toBe("error");
+  expect(useStore.getState().readonly).toBe(true);
+  expect(useStore.getState().doc!.model.roofs![0].height).toBe(32000);
+  await useStore.getState().retry();
+  expect(useStore.getState().saved).toBe("saved");
+  expect(spy).not.toHaveBeenCalled();
+});
+it("T-046 rejeita alteração inválida, somente leitura e mutação de telhado de outro pavimento", async () => {
+  await opened();
+  const source = useStore.getState().doc!;
+  const d = addFloor(source, {
+      name: "Superior",
+      level: 28000,
+      defaultHeight: 28000,
+    }),
+    floor = d.model.floors[1];
+  await useStore.getState().commit(d, "floor");
+  const roof: Roof = {
+    id: crypto.randomUUID(),
+    floorId: floor.id,
+    name: "Outro",
+    x: 0,
+    y: 0,
+    width: 10000,
+    depth: 10000,
+    kind: "hip",
+    orientation: "auto",
+    height: 0,
+    pitch: 2500,
+    eaves: { left: 0, right: 0, top: 0, bottom: 0 },
+  };
+  const before = useStore.getState().doc!;
+  await useStore
+    .getState()
+    .commit(
+      { ...before, model: { ...before.model, roofs: [{ ...roof, pitch: 0 }] } },
+      "roof",
+    );
+  expect(useStore.getState().doc).toBe(before);
+  useStore.getState().switchFloor(source.model.floors[0].id);
+  await useStore.getState().commit(setRoof(before, roof), "roof");
+  expect(useStore.getState().doc).toBe(before);
+  expect(useStore.getState().message).toContain("pavimento ativo");
+  useStore.setState({ readonly: true });
+  const history = useStore.getState().history;
+  await useStore
+    .getState()
+    .commit(
+      setRoof(before, { ...roof, floorId: source.model.floors[0].id }),
+      "roof",
+    );
+  expect(useStore.getState().history).toBe(history);
+  expect(useStore.getState().doc).toBe(before);
+});
 it("revisão M4.2: escolher outro elemento cancela desenho sem salvar ou consumir histórico", async () => {
   const doc = await opened(),
     s = useStore.getState(),
@@ -190,6 +278,7 @@ it.each([false, true])(
     expect(s.readonly).toBe(false);
     expect(s.doc!.model).toEqual({
       ...original.model,
+      roofs: [],
       texts: [],
       terrain: null,
       roomLabels: [],
@@ -234,6 +323,7 @@ it.each([false, true])(
     const s = useStore.getState();
     expect(s.doc?.model).toEqual({
       ...original.model,
+      roofs: [],
       texts: [],
       terrain: null,
       roomLabels: [],
@@ -255,6 +345,7 @@ it.each([false, true])(
     expect(s.message).toContain("Cálculo não concluído: Falha simulada");
     expect(parseFile(serializeFile(s.doc!).text).model).toEqual({
       ...original.model,
+      roofs: [],
       texts: [],
       terrain: null,
       roomLabels: [],

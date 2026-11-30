@@ -1,4 +1,5 @@
 import type { SlabConcreteSettings } from "./slab-concrete-budget";
+import type { Roof } from "./roofs";
 import type { GroutBudgetSettings } from "./grout-budget";
 import { CURRENT_PROJECT_FORMAT } from "./project-format";
 import type {
@@ -222,6 +223,7 @@ export type Project = {
     walls: Wall[];
     openings: Opening[];
     slabs: Slab[];
+    roofs?: Roof[];
     measurements: Measurement[];
     roomLabels: RoomLabel[];
     texts: TextAnnotation[];
@@ -319,6 +321,7 @@ export function createProject(
       texts: [],
       openings: [],
       slabs: [],
+      roofs: [],
       measurements: [],
       roomLabels: [],
       roomBoundaries: [],

@@ -1,4 +1,5 @@
 import { reconcileRooms } from "../domain/rooms";
+import { deferRoofTransition } from "./roof-transition";
 import { decodeReference, type ImageDraft } from "../domain/reference-image";
 import {
   decodeCustomAssets,
@@ -59,6 +60,7 @@ const changedInputs = (previous: Project, next: Project) =>
       texts: undefined,
       openings: constructionOpenings(previous.model.openings),
       terrain: undefined,
+      roofs: undefined,
       measurements: undefined,
       roomLabels: undefined,
       roomBoundaries: undefined,
@@ -97,6 +99,7 @@ const changedInputs = (previous: Project, next: Project) =>
       texts: undefined,
       openings: constructionOpenings(next.model.openings),
       terrain: undefined,
+      roofs: undefined,
       measurements: undefined,
       roomLabels: undefined,
       roomBoundaries: undefined,
@@ -135,7 +138,7 @@ type Inspection = {
     thickness: string;
   } | null;
   slabEditing: boolean;
-  mode: "plan" | "course";
+  mode: "plan" | "course" | "roof";
   wallViewId: string | null;
   wallViewOpen: boolean;
   course: number;
@@ -212,6 +215,7 @@ type State = Inspection & {
       | "create/merge"
       | "floor"
       | "slab"
+      | "roof"
       | "measure"
       | "room"
       | "image"
@@ -525,7 +529,13 @@ export const useStore = create<State>((set, get) => {
     propertiesCollapsed: false,
     setPropertiesCollapsed: (propertiesCollapsed) =>
       set({ propertiesCollapsed }),
-    inspect: (change) =>
+    inspect: (change) => {
+      if (
+        change.mode &&
+        change.mode !== get().mode &&
+        deferRoofTransition(() => get().inspect(change))
+      )
+        return;
       set((s) => {
         const direction = s.busy
           ? s.floorReference
@@ -565,12 +575,18 @@ export const useStore = create<State>((set, get) => {
               }
             : {}),
         };
-      }),
+      });
+    },
     activeFloorId: null,
     coursesByFloor: {},
     floorReferencesByFloor: {},
     switchFloor: (id) => {
       const s = get();
+      if (
+        id !== s.activeFloorId &&
+        deferRoofTransition(() => get().switchFloor(id))
+      )
+        return;
       if (
         s.busy ||
         !s.doc?.model.floors.some((f) => f.id === id) ||
@@ -626,6 +642,12 @@ export const useStore = create<State>((set, get) => {
           : {}),
       })),
     open: async (requested, fresh = false) => {
+      if (
+        deferRoofTransition(() => {
+          void get().open(requested, fresh);
+        })
+      )
+        return;
       if (retired || get().busy || get().saving) return;
       const id =
         typeof requested === "string" ? requested : requested.project.id;
@@ -671,6 +693,7 @@ export const useStore = create<State>((set, get) => {
       }
     },
     close: () => {
+      if (deferRoofTransition(() => get().close())) return;
       if (get().busy || get().saving) return;
       if (get().doc) forgetProject(get().doc!.project.id);
       checkpoint = null;
@@ -702,6 +725,18 @@ export const useStore = create<State>((set, get) => {
         if (s.imageDraft && command !== "image" && command !== "floor")
           throw new Error("Conclua ou cancele o ajuste da imagem.");
         candidate = mergeFloorView(s.doc, candidate);
+        if (
+          command === "roof" &&
+          [...(candidate.model.roofs ?? []), ...(s.doc.model.roofs ?? [])].some(
+            (r) =>
+              r.floorId !== s.activeFloorId &&
+              JSON.stringify(
+                candidate.model.roofs?.find((n) => n.id === r.id),
+              ) !==
+                JSON.stringify(s.doc!.model.roofs?.find((n) => n.id === r.id)),
+          )
+        )
+          throw new Error("Edite telhados somente no pavimento ativo.");
         if (
           command === "text" &&
           [...candidate.model.texts, ...s.doc.model.texts].some(
@@ -977,6 +1012,12 @@ export const useStore = create<State>((set, get) => {
       }
     },
     undo: async (redo = false) => {
+      if (
+        deferRoofTransition(() => {
+          void get().undo(redo);
+        })
+      )
+        return;
       const s = get();
       if (
         retired ||

@@ -1,0 +1,142 @@
+.editor {
+  display: contents;
+}
+.canvasArea {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 320px;
+  overflow: hidden;
+  background: #f5f4ee;
+}
+.canvas {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+.toolbar {
+  position: absolute;
+  z-index: 2;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  pointer-events: none;
+}
+.toolbar > * {
+  pointer-events: auto;
+}
+.toolbar label {
+  background: #fff;
+  padding: 7px;
+  border-radius: 6px;
+}
+.hint {
+  position: absolute;
+  pointer-events: none;
+  bottom: 0;
+  left: 8px;
+  right: 8px;
+  padding: 6px;
+  background: #f5f4eeed;
+  font-size: 12px;
+}
+.panel {
+  width: 330px;
+  flex: none;
+  padding: 16px;
+  overflow: auto;
+  min-width: 0;
+  background: #fff;
+  border-left: 1px solid #dbe2d9;
+}
+.panel h2 {
+  font-size: 18px;
+  margin-top: 0;
+}
+.panel h3 {
+  font-size: 15px;
+  margin: 18px 0 8px;
+}
+.panel label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0;
+  font-size: 12px;
+  min-width: 0;
+}
+.panel input,
+.panel select {
+  width: 100%;
+  min-width: 0;
+  padding: 7px;
+  border: 1px solid #c9d5c9;
+  border-radius: 5px;
+}
+.panel input[aria-invalid="true"],
+.panel select[aria-invalid="true"] {
+  border-color: #b53131;
+}
+.panel p,
+.panel small {
+  font-size: 12px;
+  line-height: 1.5;
+}
+.panel fieldset {
+  margin: 12px 0;
+  padding: 8px;
+  border: 1px solid #dbe2d9;
+  border-radius: 6px;
+  min-width: 0;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0;
+}
+.actions button {
+  padding: 7px 9px;
+}
+.actions button[aria-pressed="true"] {
+  background: #d5e8d8;
+}
+.error {
+  color: #a12525;
+  font-size: 12px;
+}
+.profile {
+  width: 100%;
+  height: 190px;
+  border: 1px solid #e0e5dc;
+  background: #fafbf8;
+}
+.dialog {
+  max-width: min(540px, calc(100vw - 32px));
+  border: 1px solid #dbe2d9;
+  border-radius: 10px;
+  padding: 22px;
+}
+.dialog::backdrop {
+  background: #162e2255;
+}
+.dialog > button {
+  margin: 4px;
+}
+@media (max-width: 680px) {
+  .fields {
+    grid-template-columns: 1fr;
+  }
+}

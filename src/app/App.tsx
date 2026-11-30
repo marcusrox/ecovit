@@ -29,6 +29,7 @@ import { DeleteProjectDialog } from "./DeleteProject";
 import { editFloor } from "../domain/floors";
 import { FiadaPanel, FiadaToolbar } from "../editor/Fiada";
 import { WallConstructionView } from "../editor/WallConstruction";
+import { RoofEditor } from "../editor/Roofs";
 import {
   useCallback,
   useEffect,
@@ -1670,8 +1671,8 @@ function EditorApp() {
           </div>
           <main className={styles.workspace}>
             <div
-              style={{ display: wallViewOpen ? "none" : "contents" }}
-              inert={wallViewOpen}
+              style={{ display: wallViewOpen || mode === "roof" ? "none" : "contents" }}
+              inert={wallViewOpen || mode === "roof"}
             >
               <Canvas
                 key={doc.project.id}
@@ -1735,6 +1736,7 @@ function EditorApp() {
               )}
             </div>
             <WallConstructionView key={doc.project.id} />
+            <RoofEditor key={`roof-${doc.project.id}`} />
           </main>
           <footer className={styles.footer}>
             <button

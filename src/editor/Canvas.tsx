@@ -347,6 +347,7 @@ export function Canvas({
       cancel();
     };
     const down = (e: KeyboardEvent) => {
+      if (useStore.getState().mode === "roof") return;
       if (useStore.getState().wallViewOpen) return;
       if (document.querySelector("dialog[open]")) return;
       if ((e.target as HTMLElement).closest("input, textarea, select, button"))
@@ -367,6 +368,7 @@ export function Canvas({
       }
     };
     const up = (e: KeyboardEvent) => {
+      if (useStore.getState().mode === "roof") return;
       if (useStore.getState().wallViewOpen) return;
       if (document.querySelector("dialog[open]")) return;
       if (e.code === "Space") {
@@ -1508,7 +1510,7 @@ export function Canvas({
                   renderDoc,
                   rendered,
                   camera,
-                  mode,
+                  mode: mode === "roof" ? "plan" : mode,
                   course,
                   openingPreview,
                   creating: gesture.current?.type === "opening-draw",

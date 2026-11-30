@@ -4,6 +4,18 @@
 
 ## Canvas, Planta e Fiada
 
+### Modo Telhado — T-046
+
+`RoofEditor` integra o canvas principal e o painel lateral; Planta/Fiada permanecem montadas, ocultas e inertes enquanto mode=roof, preservando sua câmera compartilhada. O editor de telhados usa SVG para planta e perfil e câmera própria de sessão, com zoom pelo ponteiro, deslocamento por botão do meio/direito e enquadramento explícito. Não é um aplicativo separado. Referências de paredes/laje do pavimento ativo são ocultáveis e não selecionáveis. Encaixe em face/canto de parede tem prioridade sobre malha e indicação visual; campos numéricos prevalecem sem ajuste silencioso.
+
+Criação por dois cantos inicia formulário sem tipo, altura ou inclinação presumidos. Uma água exige escolha do lado baixo pela planta/controle equivalente por teclado; duas exigem direção de cumeeira, quatro usa a base. Troca de tipo exige orientação explícita quando aplicável. Campos mostram prévia e erros associados, sem confirmar no blur. Criar/Aplicar confirma o conjunto; Cancelar preserva o confirmado. Dimensões numéricas ancoram no canto de menor X/Y, destacado; alças conservam o canto oposto. Giro horário pelo centro leva orientação/beirais, sem arredondar. Lista e seletor de sobreposições identificam nome e posição na lista. Duplicação prepara novo formulário independente.
+
+Marcas de escolha do lado baixo ficam restritas ao rascunho e não interceptam alças de um telhado confirmado. Distinguir clique de movimento pelo limiar de 3 px já usado pelo editor: clique em região sobreposta oferece escolha mesmo com telhado selecionado; arraste move o alvo selecionado. Calcular o delta pelo cursor bruto e resolver o encaixe da base uma única vez, evitando deslocamentos extras por duplo encaixe. Escape encerra também o deslocamento da câmera. Prévia inválida não envia medidas não finitas ao SVG.
+
+Prévia de perfil é projeção lateral X/Y sem corte, escala igual nos eixos, encontros visíveis e base tracejada, alturas relativas ao pavimento. Inverter observação muda o lado observado sem editar. Formulário inválido não mostra forma anterior como atual. Gestos cancelam por Escape, perda de foco ou troca de contexto; rascunhos do painel requerem resolver aplicar/descartar/continuar editando antes de trocar modo, pavimento, projeto ou telhado selecionado. A confirmação ocorre no contexto original; falha preserva o rascunho. Ferramentas/atalhos de Planta/Fiada ficam inertes; entradas conservam edição de texto própria.
+
+A abertura da conta também resolve o rascunho de Telhado antes de montar o painel, para que ações de encerramento da sessão não ignorem uma navegação adiada pelo editor. Cancelar essa transição mantém a conta fechada e os parâmetros em edição.
+
 ### Vista construtiva da parede — T-045
 
 Consulta contextual no canvas principal, aberta pela parede selecionada em Planta ou Fiada. Em Planta, as propriedades oferecem somente ícone com dica e nome acessível; Fiada conserva o botão textual. `wallViewId` e `wallViewOpen` pertencem à sessão de inspeção, fora do documento, histórico e transporte. O `mode` existente conserva o contexto de origem durante a consulta, sem novo campo persistido. A câmera de Planta/Fiada permanece montada, oculta e inerte; atalhos e gestos desse canvas não atuam na vista. Ferramentas de edição e barra de modos ficam ocultas durante a consulta, sem novo botão global. Troca de projeto/pavimento, mudança explícita para Planta pela barra e exclusão da parede invalidam o contexto. Seleção preserva IDs e prioridades existentes; não cria alvos artificiais quando não há composição.

@@ -1,5 +1,9 @@
 # Estado, histórico e operações
 
+## Telhados — T-046
+
+Operação roof confirma intenção válida no pavimento ativo pelo fluxo normal de salvamento/histórico, sem invalidar ou recalcular composição de alvenaria. Rascunhos, câmera de Telhado, escolha de perfil/sentido e visibilidade das referências são sessão, fora da intenção. Aplicar confirma o conjunto do painel em uma operação; blur não escreve. Histórico e duplicação/exclusão de pavimento incluem telhados; cópias têm identidade própria e dados independentes. A guarda específica de transição do editor resolve rascunhos antes de navegação/seleção; não migra candidatos entre contextos. Falhas usam recuperação existente e não anunciam sucesso sem confirmação local válida.
+
 ## Consulta construtiva — T-045
 
 `wallViewId`/`wallViewOpen` são estado transitório de inspeção; câmera frontal, orientação, camadas, fiada consultada e seleção interna ficam na sessão da interface. Não pertencem à intenção, resultado, arquivo, undo/redo ou gravação remota. Abrir/fechar e inspecionar não recalculam. O modo existente conserva a origem Planta/Fiada da abertura. Voltar mantém esse modo e não confirma a escolha local de número; Abrir na Fiada muda para o modo Fiada e o número consultado, sem escrita. Invalidar o contexto por troca de projeto/pavimento, mudança explícita para Planta pela barra ou exclusão da parede, sem seleção substituta silenciosa. Referência visual antiga segue as garantias existentes de `retainedGroutResult`, sem substituir o documento canônico. Interação e projeção estão em [Editor e interação](Editor-e-Interacao.md#vista-construtiva-da-parede--t-045).

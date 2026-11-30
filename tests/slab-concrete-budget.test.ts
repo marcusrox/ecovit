@@ -21,7 +21,6 @@ import {
   withSlabConcrete,
 } from "../src/domain/slab-concrete-budget";
 import { renderBudgetMarkup } from "../src/app/budget-report/model";
-import { CURRENT_PROJECT_FORMAT } from "../src/domain/project-format";
 
 function fixture() {
   const doc = createProject("Lajes", {
@@ -172,12 +171,9 @@ it("T-044 formato, migração, transporte, cópia independente, exclusão e hist
   expect(
     removeFloor(duplicate, duplicate.model.floors[1].id).model.slabs,
   ).toHaveLength(1);
-  expect(() =>
-    validateProject(
-      { ...doc, schemaVersion: CURRENT_PROJECT_FORMAT - 1 },
-      false,
-    ),
-  ).toThrow(/formato anterior/);
+  expect(() => validateProject({ ...doc, schemaVersion: 39 }, false)).toThrow(
+    /formato anterior/,
+  );
   const legacy = structuredClone(doc);
   delete legacy.model.slabs[0].concrete;
   expect(

@@ -27,6 +27,7 @@ import {
 } from "../persistence/remote";
 import { download } from "../persistence/files";
 import { useStore } from "../state/store";
+import { deferRoofTransition } from "../state/roof-transition";
 import { Icon } from "../ui/Icon";
 import { Brand } from "../ui/Brand";
 import { AccountAvatar } from "../ui/AccountAvatar";
@@ -55,7 +56,9 @@ export function AccountButton() {
         className={`${styles.iconText} ${styles.accountButton}`}
         aria-label="Conta"
         title={context.account.email}
-        onClick={context.open}
+        onClick={() => {
+          if (!deferRoofTransition(context.open)) context.open();
+        }}
       >
         <AccountAvatar email={context.account.email} />
       </button>

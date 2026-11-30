@@ -6,6 +6,7 @@ import {
 } from "./project";
 import { componentId, signature } from "./composition";
 import { validateSlab } from "./slabs";
+import { validateRoof } from "./roofs";
 import { validateClampSettings } from "./clamps";
 import { validateChannelReinforcement } from "./channel-reinforcement";
 import { validateSteelBudget } from "./steel-budget";
@@ -80,6 +81,10 @@ export function editFloor(
   };
   validateFloor(doc, next);
   const delta = next.level - previous.level;
+  for (const roof of (doc.model.roofs ?? []).filter(
+    (r) => r.floorId === floorId,
+  ))
+    validateRoof(roof, next.level);
   for (const slab of doc.model.slabs.filter((s) => s.floorId === floorId))
     validateSlab(slab, doc.project.base.width, next.level);
   const channels = doc.adjustments.channels.map((a) => {
@@ -128,6 +133,7 @@ export function removeFloor(doc: Project, floorId: string): Project {
       texts: doc.model.texts.filter((t) => t.floorId !== floorId),
       openings: doc.model.openings.filter((o) => ids.has(o.wallId)),
       slabs: doc.model.slabs.filter((s) => s.floorId !== floorId),
+      roofs: (doc.model.roofs ?? []).filter((s) => s.floorId !== floorId),
       measurements: doc.model.measurements.filter((m) => m.floorId !== floorId),
       roomLabels: doc.model.roomLabels.filter((m) => m.floorId !== floorId),
       roomBoundaries: doc.model.roomBoundaries.filter(
@@ -205,6 +211,16 @@ export function duplicateFloor(
     ...added,
     model: {
       ...added.model,
+      roofs: [
+        ...(doc.model.roofs ?? []),
+        ...(doc.model.roofs ?? [])
+          .filter((r) => r.floorId === floorId)
+          .map((r) => ({
+            ...structuredClone(r),
+            id: crypto.randomUUID(),
+            floorId: target.id,
+          })),
+      ],
       slabs: [
         ...doc.model.slabs,
         ...doc.model.slabs
@@ -338,6 +354,7 @@ export function duplicateFloor(
   };
   if (
     result.model.walls.length > 10000 ||
+    (result.model.roofs?.length ?? 0) > 10000 ||
     result.model.openings.length > 1000 ||
     Object.values(result.adjustments).some((a) => a.length > 10000)
   )
@@ -347,6 +364,11 @@ export function duplicateFloor(
       slab,
       result.project.base.width,
       result.model.floors.find((f) => f.id === slab.floorId)!.level,
+    );
+  for (const roof of result.model.roofs ?? [])
+    validateRoof(
+      roof,
+      result.model.floors.find((f) => f.id === roof.floorId)!.level,
     );
   return result;
 }
@@ -368,6 +390,10 @@ export function mergeFloorView(
     model: {
       ...root.model,
       terrain: local.model.terrain,
+      roofs: [
+        ...(root.model.roofs ?? []).filter((r) => r.floorId !== id),
+        ...(local.model.roofs ?? []),
+      ],
       floors: sorted(
         root.model.floors.map((f) => (f.id === id ? local.model.floors[0] : f)),
       ),

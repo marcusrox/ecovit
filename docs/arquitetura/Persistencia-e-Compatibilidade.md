@@ -1,5 +1,9 @@
 # Persistência e compatibilidade
 
+## Telhados e formato 41 — T-046
+
+Formato atual 41 inclui model.roofs com validação estrita compartilhada cliente/API e campos definidos em Elementos construtivos. Leitura de 9–40 migra sem telhados presumidos; telhados não vazios em envelopes anteriores a 41 são recusados. IDs participam da unicidade global; floorId deve existir. Validar limites da base expandida, produtos aritméticos e alturas globais derivadas; coordenadas de telhado admitem meia unidade interna para giro exato. Limite de 10.000 registros acompanha o limite de coleções de intenção, sem recomendação construtiva. Salvar somente parâmetros, sem faces/perfis/câmeras derivados. Arquivo, hidratação/transporte, cópia de projeto e histórico preservam a intenção; cópia de pavimento cria novos IDs e cópias profundas dos beirais. Remover pavimento remove seus telhados. Modelo legado sem coleção equivale a coleção vazia.
+
 ## Omissão de grampos por aberturas — composição nominal-v14
 
 A composição nominal-v14 aplica a dispensa local de grampos impedidos por portas, janelas e vãos válidos conforme CT-17. Intenção, envelope 40 e representação remota 1 permanecem; sem migração SQL. Leitor compartilhado aceita snapshots nominal-v9 até v13 como resultados antigos descartáveis, preserva a intenção e marca o cálculo desatualizado antes da recomposição pelo motor atual. Snapshot nominal-v14 atual continua exigindo conferência integral por recomputação; adulteração é recusada. O fluxo remoto já transporta intenção sem resultado e recompõe em memória. Não reparar desenho, modificar programação nem salvar silenciosamente a recomposição.

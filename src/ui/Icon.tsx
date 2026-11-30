@@ -78,6 +78,7 @@ const icons = {
   wall: BrickWall,
   wallConstruction: ScanEye,
   slab: RectangleHorizontal,
+  roof: House,
   door: DoorClosed,
   window: SquareSplitHorizontal,
   opening: SquareDashed,
