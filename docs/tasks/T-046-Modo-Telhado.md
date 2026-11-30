@@ -245,3 +245,7 @@ Nenhuma falha remanescente identificada nesse recorte. Evidências anteriores do
 ### Integração solicitada — 30/11/2026
 
 Solicitante pediu commit e push após a implementação, revisão e explicação da altura de referência durante o teste manual. Autorizada integração das alterações da T-046 na main de marcusrox/ecovit e publicação pelo workflow existente. Mantidas as evidências técnicas anteriores; conferidos escopo e diff antes do commit. A confirmação da publicação depende do resultado do workflow da revisão enviada. Aceite manual permanece pendente; a pergunta sobre altura de referência não foi interpretada como aprovação.
+
+O commit `75a63e9` foi enviado à main. O primeiro workflow aprovou lint, mas a suíte configurada encontrou uma expectativa de migração em `tests/unequal-heights.test.ts` que ainda não incluía `roofs: []`. Foram 860 testes aprovados, um com falha e 31 dispensados pela configuração existente, em 46,17 s; build e deploy não executados nessa revisão. Corrigida a expectativa para refletir a coleção vazia do formato 41, preservando a comparação integral do modelo e as asserções de composição. A nova revisão depende do workflow subsequente para confirmar publicação.
+
+Revalidação local direcionada: os 11 testes de `tests/unequal-heights.test.ts` aprovados em 996 ms, saída 0, log `.tools/t046/release-migration-test.log`. Sem alteração do aplicativo, afrouxamento de asserções ou ampliação de timeouts; a suíte completa permanece configurada no CI.
