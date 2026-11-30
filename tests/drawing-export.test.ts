@@ -38,6 +38,7 @@ function fixture() {
     landscape: false,
     planScale: 50,
     courseScale: 20,
+    constructionScale: 20,
     furniture: true,
     terrain: true,
     image: false,

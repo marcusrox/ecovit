@@ -87,6 +87,15 @@ export async function generateDrawingPdf(
       );
     resetAnnotationLayouts();
     check();
+    if (options.content === "construction") {
+      const { generateConstructionPdf } = await import("./construction-pdf");
+      return await generateConstructionPdf(
+        snapshot,
+        prepared,
+        signal,
+        progress,
+      );
+    }
     if (options.content !== "course") {
       if (options.furniture)
         for (const element of local.model.imageElements) {

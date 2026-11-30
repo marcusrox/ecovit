@@ -265,6 +265,70 @@ test(
 );
 
 test(
+  "vista construtiva oferece zoom por botões, percentual e enquadramento",
+  { tag: "@interface" },
+  async ({ page }) => {
+    await load(page);
+    const before = await snapshot(page);
+    const original = await page
+      .getByTestId("drawing")
+      .getAttribute("data-camera");
+    await page.getByRole("button", { name: "Ver vista construtiva" }).click();
+    const drawing = page.getByTestId("wall-construction-drawing");
+    const controls = page.getByRole("group", {
+      name: "Zoom da vista construtiva",
+    });
+    const camera = async () =>
+      JSON.parse((await drawing.getAttribute("data-camera"))!) as {
+        x: number;
+        y: number;
+        scale: number;
+      };
+    const initial = await camera();
+    const size = (await drawing.boundingBox())!;
+    await controls
+      .getByRole("button", { name: "Ampliar zoom", exact: true })
+      .click();
+    const enlarged = await camera();
+    expect(enlarged.scale).toBeCloseTo(initial.scale * 1.2, 8);
+    expect((size.width / 2 - enlarged.x) / enlarged.scale).toBeCloseTo(
+      (size.width / 2 - initial.x) / initial.scale,
+      5,
+    );
+    expect((size.height / 2 - enlarged.y) / enlarged.scale).toBeCloseTo(
+      (size.height / 2 - initial.y) / initial.scale,
+      5,
+    );
+    await expect(controls.getByLabel("Zoom atual")).toHaveText(
+      `${Math.round((enlarged.scale / 0.012) * 100)}%`,
+    );
+    await controls
+      .getByRole("button", { name: "Reduzir zoom", exact: true })
+      .click();
+    expect((await camera()).scale).toBeCloseTo(initial.scale, 8);
+    await drawing.hover();
+    await page.mouse.wheel(0, -120);
+    await expect
+      .poll(async () => (await camera()).scale)
+      .toBeGreaterThan(initial.scale);
+    const wheeled = await camera();
+    await expect(controls.getByLabel("Zoom atual")).toHaveText(
+      `${Math.round((wheeled.scale / 0.012) * 100)}%`,
+    );
+    await controls.getByRole("button", { name: "Enquadrar parede" }).focus();
+    await page.keyboard.press("Enter");
+    expect((await camera()).scale).toBeCloseTo(initial.scale, 8);
+    await controls.screenshot({ path: ".tools/t047/zoom-controls.png" });
+    await page.getByRole("button", { name: "Voltar à Fiada" }).click();
+    await expect(page.getByTestId("drawing")).toHaveAttribute(
+      "data-camera",
+      original!,
+    );
+    expect(await snapshot(page)).toBe(before);
+  },
+);
+
+test(
   "T-045 acesso contextual, retorno, câmera e consulta sem gravação",
   { tag: "@fluxo" },
   async ({ page }, info) => {

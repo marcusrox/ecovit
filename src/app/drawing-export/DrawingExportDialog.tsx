@@ -36,6 +36,7 @@ export default function DrawingExportDialog({
       landscape: false,
       planScale: 50,
       courseScale: 20,
+      constructionScale: 20,
       furniture: true,
       terrain: true,
       image: false,
@@ -73,9 +74,11 @@ export default function DrawingExportDialog({
       setError(message);
     }, []);
   let selection = "",
+    constructionCount = 0,
     selectionError = "";
   try {
     const p = preparePages(doc, options);
+    constructionCount = p.constructions.length;
     selection = p.drawings
       .filter((d) => d.mode === "course")
       .map((d) => d.course)
@@ -171,7 +174,12 @@ export default function DrawingExportDialog({
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  const scale = (key: "planScale" | "courseScale", label: string) => (
+  const hasPlan = options.content === "plan" || options.content === "both";
+  const hasCourses = options.content === "course" || options.content === "both";
+  const scale = (
+    key: "planScale" | "courseScale" | "constructionScale",
+    label: string,
+  ) => (
     <label>
       {label}
       <select
@@ -233,9 +241,18 @@ export default function DrawingExportDialog({
               <option value="plan">Planta</option>
               <option value="course">Fiadas</option>
               <option value="both">Planta e fiadas</option>
+              <option value="construction">
+                Vistas construtivas das paredes
+              </option>
             </select>
           </label>
-          {options.content !== "plan" && (
+          {options.content === "construction" && !selectionError && (
+            <p role="status">
+              Vistas a gerar: {constructionCount} · Todas as paredes do
+              pavimento, agrupadas por continuidade colinear.
+            </p>
+          )}
+          {hasCourses && (
             <fieldset>
               <legend>Fiadas</legend>
               <label>
@@ -302,11 +319,11 @@ export default function DrawingExportDialog({
               <option value="true">Paisagem</option>
             </select>
           </label>
-          {options.content !== "course" &&
-            scale("planScale", "Escala da planta")}
-          {options.content !== "plan" &&
-            scale("courseScale", "Escala das fiadas")}
-          {options.content !== "course" && (
+          {hasPlan && scale("planScale", "Escala da planta")}
+          {hasCourses && scale("courseScale", "Escala das fiadas")}
+          {options.content === "construction" &&
+            scale("constructionScale", "Escala das vistas construtivas")}
+          {hasPlan && (
             <fieldset>
               <legend>Elementos da planta</legend>
               {(
