@@ -267,6 +267,12 @@ A pedido do solicitante, meios tijolos comuns agora usam terracota mais escura, 
 
 Conferência mínima por inspeção das condições de preenchimento no SVG e da amostra da legenda; geometria, seleção e dados preservados. Sem execução de navegador, testes que espelhem constantes de cor ou build para esta edição local de apresentação. Contrato de iconografia/apresentação atualizado; aceite manual pendente.
 
+### Integração e correção de fixtures — 2026-11-30
+
+Alterações integradas na main pelo commit `a677d4e`, conforme pedido de commit e push. O workflow inicial aprovou lint e os testes configurados (840 aprovados, 31 dispensados pela configuração existente, em 49,38 s), mas o build identificou dois objetos de teste sem o campo obrigatório `ConstructionElement.label`. Completados os dois objetos, sem mudar asserções, tornar o campo opcional ou alterar o código do aplicativo. A confirmação da publicação pertence ao resultado do workflow subsequente; o primeiro workflow não publicou a revisão.
+
+Build local após a correção aprovado, incluindo tipos de frontend/API e empacotamento, saída 0 (`.tools/t045/release-build-fix.log`); etapa Vite em 26,46 s. Mantidos apenas os avisos de tamanho de bundle/dependência já existentes. Diff conferido sem erros (`.tools/t045/release-fix-diff.log`).
+
 ### Aceite manual da funcionalidade e ajustes
 
 Pendente de manifestação do solicitante. Exemplo sugerido: em Fiada, selecionar uma parede com janela, canaletas, grautes e encontro em T com grampos; abrir a vista, localizar cada elemento por altura, consultar uma fiada em planta e reabrir a mesma parede. A aprovação do planejamento e a autorização de implementação não foram registradas como aceite manual.

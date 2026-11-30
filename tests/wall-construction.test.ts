@@ -43,6 +43,7 @@ describe("T-045 projeção construtiva", () => {
   it("prolonga somente o desenho do aço até o ponto adjacente da mesma fiada, com seleção coerente", () => {
     const line: ConstructionElement = {
       id: "line",
+      label: "Armadura horizontal · fiada 5",
       layer: "steel",
       kind: "bar",
       course: 5,
@@ -84,6 +85,7 @@ describe("T-045 projeção construtiva", () => {
   it("recorta o excesso antes do ponto interno sem criar uma quebra entre barras colineares", () => {
     const line: ConstructionElement = {
       id: "line",
+      label: "Armadura horizontal · fiada 32",
       layer: "steel",
       kind: "bar",
       course: 32,
