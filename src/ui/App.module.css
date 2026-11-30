@@ -898,6 +898,15 @@ button.iconButton {
   font-size: 23px;
   font-weight: 500;
 }
+.wallHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wallHeading h2 {
+  margin: 0;
+}
 .muted {
   font-size: 12px;
   color: #8b9585;
@@ -1819,7 +1828,8 @@ button.iconButton {
   font-size: 11px;
   flex-shrink: 0;
 }
-.editorApp .panelTitle .iconButton[data-tooltip]::after {
+.editorApp .panelTitle .iconButton[data-tooltip]::after,
+.editorApp .wallHeading .iconButton[data-tooltip]::after {
   top: calc(100% + 6px);
   bottom: auto;
   left: auto;

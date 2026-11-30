@@ -1,0 +1,117 @@
+.view {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.drawing {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  overflow: hidden;
+  background: #f8faf5;
+}
+.drawing svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.toolbar {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-bottom: 1px solid #dbe2d9;
+  background: white;
+}
+.main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.panel {
+  overflow-wrap: anywhere;
+}
+.panel h2 {
+  font-size: 20px;
+  margin-top: 0;
+}
+.panel label {
+  display: grid;
+  gap: 5px;
+  margin: 12px 0;
+}
+.panel select {
+  width: 100%;
+  min-width: 0;
+  padding: 6px;
+}
+.panel .check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.miniature {
+  width: 100%;
+  height: 105px;
+  border: 1px solid #dbe2d9;
+  background: #f8faf5;
+}
+.legend {
+  font-size: 12px;
+}
+.legend p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0;
+}
+.sample {
+  display: block;
+  width: 30px;
+  height: 22px;
+  flex: none;
+}
+.choices {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  max-height: 50%;
+  max-width: calc(100% - 24px);
+  overflow: auto;
+  background: white;
+  border: 1px solid #ccd7ca;
+  padding: 12px;
+  box-shadow: 0 4px 16px #263d3320;
+  z-index: 2;
+}
+.choices button {
+  display: block;
+  margin-top: 5px;
+}
+.state {
+  margin: 0;
+  padding: 8px 14px;
+  background: #f2ede2;
+  font-size: 12px;
+}
+.hint {
+  font-size: 12px;
+  color: #596b60;
+  padding: 6px 14px;
+  margin: 0;
+}
+@media (max-width: 720px) {
+  .panel {
+    width: 225px;
+    padding: 12px;
+  }
+  .toolbar {
+    padding: 6px;
+  }
+  .toolbar button {
+    padding: 6px;
+  }
+}

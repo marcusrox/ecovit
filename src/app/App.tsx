@@ -28,6 +28,7 @@ import { DuplicateProjectDialog } from "./DuplicateProject";
 import { DeleteProjectDialog } from "./DeleteProject";
 import { editFloor } from "../domain/floors";
 import { FiadaPanel, FiadaToolbar } from "../editor/Fiada";
+import { WallConstructionView } from "../editor/WallConstruction";
 import {
   useCallback,
   useEffect,
@@ -148,7 +149,16 @@ function Numeric({
     </label>
   );
 }
-function Properties({ doc }: { doc: Project }) {
+function Properties({
+  doc,
+  openWallConstruction,
+}: {
+  doc: Project;
+  openWallConstruction: (wallId: string) => void;
+}) {
+  const wallViewOpen = useStore((s) => s.wallViewOpen);
+  const viewTrigger = useRef<HTMLButtonElement>(null);
+  const wasViewing = useRef(false);
   const imageDraft = useStore((s) => s.imageDraft);
   const root = useStore((s) => s.doc)!;
   const floorReference = useStore((s) => s.floorReference);
@@ -163,6 +173,10 @@ function Properties({ doc }: { doc: Project }) {
   const collapsed = useStore((s) => s.propertiesCollapsed);
   const setCollapsed = useStore((s) => s.setPropertiesCollapsed);
   useEffect(() => setAlternatives([]), [selected]);
+  useEffect(() => {
+    if (wasViewing.current && !wallViewOpen) viewTrigger.current?.focus();
+    wasViewing.current = wallViewOpen;
+  }, [wallViewOpen]);
   const updateFloor = (key: "level" | "defaultHeight", n: number) => {
     const root = useStore.getState().doc!;
     try {
@@ -227,7 +241,20 @@ function Properties({ doc }: { doc: Project }) {
       </div>
       {wall ? (
         <>
-          <h2>Parede {doc.model.walls.indexOf(wall) + 1}</h2>
+          <div className={styles.wallHeading}>
+            <h2>Parede {doc.model.walls.indexOf(wall) + 1}</h2>
+            <button
+              ref={viewTrigger}
+              className={styles.iconButton}
+              aria-label="Ver vista construtiva"
+              title="Ver vista construtiva"
+              data-tooltip="Ver vista construtiva"
+              disabled={busy || !!imageDraft}
+              onClick={() => openWallConstruction(wall.id)}
+            >
+              <Icon name="wallConstruction" />
+            </button>
+          </div>
           <p className={styles.muted}>Referência pela face externa</p>
           <section
             className={styles.propertyGroup}
@@ -496,6 +523,7 @@ function Properties({ doc }: { doc: Project }) {
   );
 }
 function EditorApp() {
+  const wallViewOpen = useStore((s) => s.wallViewOpen);
   const textDraft = useStore((s) => s.textDraft);
   const mode = useStore((s) => s.mode);
   const groutMode = useStore((s) => s.groutMode);
@@ -587,6 +615,30 @@ function EditorApp() {
     });
     setTool(t);
   }, []);
+  const openWallConstruction = (wallId: string) => {
+    const s = useStore.getState();
+    if (
+      s.busy ||
+      !s.doc?.model.walls.some(
+        (w) => w.id === wallId && w.floorId === s.activeFloorId,
+      )
+    )
+      return;
+    changeTool("select");
+    s.choose(wallId);
+    s.inspect({
+      wallViewId: wallId,
+      wallViewOpen: true,
+      preview: null,
+      component: null,
+      groutMode: false,
+      groutCell: null,
+      channelBand: null,
+      pendingOpening: null,
+      slabDraft: null,
+      slabEditing: false,
+    });
+  };
   const [listingState, setListingState] = useState<
     "loading" | "ready" | "error"
   >("loading");
@@ -641,6 +693,7 @@ function EditorApp() {
       )
         return;
       const s = useStore.getState();
+      if (s.wallViewOpen) return;
       if (!s.doc || s.busy || s.readonly) return;
       if (
         (e.ctrlKey || e.metaKey) &&
@@ -1261,6 +1314,8 @@ function EditorApp() {
             className={styles.editorControls}
             role="group"
             aria-label="Ferramentas do editor"
+            style={{ display: wallViewOpen ? "none" : undefined }}
+            inert={wallViewOpen}
           >
             <div className={styles.toolbar}>
               <div className={styles.tools}>
@@ -1606,69 +1661,90 @@ function EditorApp() {
                   )}
               </div>
             </div>
-            <FiadaToolbar
-              busy={busy}
-              onEnterCourse={() => changeTool("select")}
-            />
+            {!wallViewOpen && (
+              <FiadaToolbar
+                busy={busy}
+                onEnterCourse={() => changeTool("select")}
+              />
+            )}
           </div>
           <main className={styles.workspace}>
-            <Canvas
-              key={doc.project.id}
-              onReady={setReadyProjectId}
-              tool={tool}
-              setTool={changeTool}
-              side={side}
-              setSide={setSide}
-            />
-            {diagnostics ? (
-              <Diagnostics
-                close={() => setDiagnostics(false)}
-                settings={() => setSettings(true)}
+            <div
+              style={{ display: wallViewOpen ? "none" : "contents" }}
+              inert={wallViewOpen}
+            >
+              <Canvas
+                key={doc.project.id}
+                onReady={setReadyProjectId}
+                tool={tool}
+                setTool={changeTool}
+                side={side}
+                setSide={setSide}
               />
-            ) : mode === "plan" ? (
-              textDraft ||
-              editingDoc!.model.texts.some((t) => t.id === selected) ? (
-                <TextProperties setTool={changeTool} />
-              ) : editingDoc!.model.terrain?.id === selected ||
-                (!!editingDoc!.model.terrain?.compass &&
-                  compassSelectionId(editingDoc!.model.terrain) ===
-                    selected) ? (
-                <TerrainProperties doc={editingDoc!} />
-              ) : editingDoc!.model.roomLabels.some((l) => l.id === selected) ||
-                editingDoc!.model.roomBoundaries.some(
-                  (l) => l.id === selected,
-                ) ? (
-                <RoomProperties key={selected} doc={editingDoc!} />
-              ) : editingDoc!.model.measurements.some(
-                  (m) => m.id === selected,
-                ) ? (
-                <MeasurementProperties doc={editingDoc!} />
-              ) : editingDoc!.model.imageElements.some(
-                  (e) => e.id === selected,
-                ) ? (
-                <ImageElementProperties key={selected} doc={editingDoc!} />
-              ) : editingDoc!.model.slabs.some(
-                  (s) =>
-                    s.id === selected ||
-                    s.openings.some((o) => o.id === selected),
-                ) ? (
-                <SlabProperties
-                  key={`${editingDoc!.viewFloorId}-${tool}-${selected}`}
-                  doc={editingDoc!}
-                  setTool={changeTool}
+              {diagnostics ? (
+                <Diagnostics
+                  close={() => setDiagnostics(false)}
+                  settings={() => setSettings(true)}
                 />
-              ) : pendingOpening ||
-                doc.model.openings.some((o) => o.id === selected) ? (
-                <OpeningProperties doc={editingDoc!} />
+              ) : mode === "plan" ? (
+                textDraft ||
+                editingDoc!.model.texts.some((t) => t.id === selected) ? (
+                  <TextProperties setTool={changeTool} />
+                ) : editingDoc!.model.terrain?.id === selected ||
+                  (!!editingDoc!.model.terrain?.compass &&
+                    compassSelectionId(editingDoc!.model.terrain) ===
+                      selected) ? (
+                  <TerrainProperties doc={editingDoc!} />
+                ) : editingDoc!.model.roomLabels.some(
+                    (l) => l.id === selected,
+                  ) ||
+                  editingDoc!.model.roomBoundaries.some(
+                    (l) => l.id === selected,
+                  ) ? (
+                  <RoomProperties key={selected} doc={editingDoc!} />
+                ) : editingDoc!.model.measurements.some(
+                    (m) => m.id === selected,
+                  ) ? (
+                  <MeasurementProperties doc={editingDoc!} />
+                ) : editingDoc!.model.imageElements.some(
+                    (e) => e.id === selected,
+                  ) ? (
+                  <ImageElementProperties key={selected} doc={editingDoc!} />
+                ) : editingDoc!.model.slabs.some(
+                    (s) =>
+                      s.id === selected ||
+                      s.openings.some((o) => o.id === selected),
+                  ) ? (
+                  <SlabProperties
+                    key={`${editingDoc!.viewFloorId}-${tool}-${selected}`}
+                    doc={editingDoc!}
+                    setTool={changeTool}
+                  />
+                ) : pendingOpening ||
+                  doc.model.openings.some((o) => o.id === selected) ? (
+                  <OpeningProperties doc={editingDoc!} />
+                ) : (
+                  <Properties
+                    key={editingDoc!.viewFloorId}
+                    doc={editingDoc!}
+                    openWallConstruction={openWallConstruction}
+                  />
+                )
               ) : (
-                <Properties key={editingDoc!.viewFloorId} doc={editingDoc!} />
-              )
-            ) : (
-              <FiadaPanel />
-            )}
+                <FiadaPanel />
+              )}
+            </div>
+            <WallConstructionView key={doc.project.id} />
           </main>
           <footer className={styles.footer}>
-            <button disabled={busy} onClick={() => setDiagnostics((v) => !v)}>
+            <button
+              disabled={busy}
+              onClick={() => {
+                if (wallViewOpen)
+                  useStore.getState().inspect({ wallViewOpen: false });
+                setDiagnostics((v) => (wallViewOpen ? true : !v));
+              }}
+            >
               Diagnósticos ({doc.generationState.diagnostics.length})
             </button>
             <span className={styles.moduleLabel}>

@@ -1,5 +1,9 @@
 # Estado, histórico e operações
 
+## Consulta construtiva — T-045
+
+`wallViewId`/`wallViewOpen` são estado transitório de inspeção; câmera frontal, orientação, camadas, fiada consultada e seleção interna ficam na sessão da interface. Não pertencem à intenção, resultado, arquivo, undo/redo ou gravação remota. Abrir/fechar e inspecionar não recalculam. O modo existente conserva a origem Planta/Fiada da abertura. Voltar mantém esse modo e não confirma a escolha local de número; Abrir na Fiada muda para o modo Fiada e o número consultado, sem escrita. Invalidar o contexto por troca de projeto/pavimento, mudança explícita para Planta pela barra ou exclusão da parede, sem seleção substituta silenciosa. Referência visual antiga segue as garantias existentes de `retainedGroutResult`, sem substituir o documento canônico. Interação e projeção estão em [Editor e interação](Editor-e-Interacao.md#vista-construtiva-da-parede--t-045).
+
 ## Concreto por laje — T-044
 
 Parâmetros de model.slabs[].concrete usam operação budget sem recálculo da alvenaria. Confirmação Enter/blur parte do documento corrente; prévia válida mostra valores dependentes, inválida permanece rascunho com erro e impede exportação. Troca de classe consulta referência antes da confirmação atômica e preserva estado em falha; respeita projeto/ciclo e bloqueios de salvamento. Selecionar a mesma classe não altera preço próprio/limpeza. Origem source (own/reference/cleared) pertence à laje e é confirmada junto ao preço; ausência com preço é própria, ausência sem preço é elegível. Exclusão/histórico acompanham a laje; duplicação de pavimento e projeto copia os parâmetros por valor. Detector de insumos ignora concrete, mantendo composição e diagnósticos nas edições financeiras. Salvamento/recuperação usam o fluxo existente.

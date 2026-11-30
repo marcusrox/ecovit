@@ -136,6 +136,8 @@ type Inspection = {
   } | null;
   slabEditing: boolean;
   mode: "plan" | "course";
+  wallViewId: string | null;
+  wallViewOpen: boolean;
   course: number;
   ghost: "none" | "previous" | "next";
   floorReference: FloorReference;
@@ -166,6 +168,8 @@ const inspection: Inspection = {
   slabDraft: null,
   slabEditing: false,
   mode: "plan",
+  wallViewId: null,
+  wallViewOpen: false,
   course: 1,
   ghost: "none",
   floorReference: "none",
@@ -553,7 +557,12 @@ export const useStore = create<State>((set, get) => {
           ...change,
           floorReference,
           ...(change.mode === "plan"
-            ? { groutMode: false, groutCell: null }
+            ? {
+                groutMode: false,
+                groutCell: null,
+                wallViewId: null,
+                wallViewOpen: false,
+              }
             : {}),
         };
       }),

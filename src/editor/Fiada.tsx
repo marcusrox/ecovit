@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { displayDiagnostics } from "./diagnostics";
 import { generateFloor } from "../domain/composition";
 import { display } from "../domain/project";
@@ -225,6 +225,8 @@ export function FiadaToolbar({
   );
 }
 export function FiadaPanel() {
+  const viewTrigger = useRef<HTMLButtonElement>(null);
+  const wasViewing = useRef(false);
   const collapsed = useStore((s) => s.propertiesCollapsed);
   const setCollapsed = useStore((s) => s.setPropertiesCollapsed);
   const s = useStore(),
@@ -236,6 +238,14 @@ export function FiadaPanel() {
   const band = bands.find((b) => b.id === s.channelBand);
   const blocked =
     s.busy || s.readonly || doc.generationState.status !== "current";
+  useEffect(() => {
+    if (
+      !s.wallViewOpen &&
+      (wasViewing.current || (s.wallViewId && s.select === s.wallViewId))
+    )
+      viewTrigger.current?.focus();
+    wasViewing.current = s.wallViewOpen;
+  }, [s.wallViewOpen, s.wallViewId, s.select]);
   function candidate() {
     if (!component) return doc;
     return {
@@ -291,6 +301,33 @@ export function FiadaPanel() {
         Modelo nominal: passo igual à altura-base; furos indicam eixos. Confira
         as dimensões do produto utilizado.
       </p>
+      {doc.model.walls.some((w) => w.id === s.select) && !s.component && (
+        <section
+          className={styles.propertyGroup}
+          aria-label="Parede selecionada"
+        >
+          <h3>
+            Parede {doc.model.walls.findIndex((w) => w.id === s.select) + 1}
+          </h3>
+          <button
+            ref={viewTrigger}
+            disabled={s.busy || !!s.preview}
+            onClick={() => {
+              s.inspect({
+                wallViewId: s.select,
+                wallViewOpen: true,
+                groutMode: false,
+                groutCell: null,
+                channelBand: null,
+                preview: null,
+                component: null,
+              });
+            }}
+          >
+            Ver vista construtiva
+          </button>
+        </section>
+      )}
       {doc.generationState.status === "outdated" &&
         (!s.busy || !s.retainedGroutResult) && (
           <p className={styles.errorText}>

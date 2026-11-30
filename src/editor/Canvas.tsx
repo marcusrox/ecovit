@@ -314,6 +314,15 @@ export function Canvas({
     setOpeningPreview(null);
     setGroutHover(null);
   };
+  const wallViewOpen = useStore((s) => s.wallViewOpen);
+  useEffect(() => {
+    if (wallViewOpen) {
+      cancel();
+      setChoices([]);
+      setOpeningChoices([]);
+      setChannelChoices([]);
+    }
+  }, [wallViewOpen]);
   useEffect(() => {
     if (readonly) cancel();
   }, [readonly]);
@@ -338,6 +347,7 @@ export function Canvas({
       cancel();
     };
     const down = (e: KeyboardEvent) => {
+      if (useStore.getState().wallViewOpen) return;
       if (document.querySelector("dialog[open]")) return;
       if ((e.target as HTMLElement).closest("input, textarea, select, button"))
         return;
@@ -357,6 +367,7 @@ export function Canvas({
       }
     };
     const up = (e: KeyboardEvent) => {
+      if (useStore.getState().wallViewOpen) return;
       if (document.querySelector("dialog[open]")) return;
       if (e.code === "Space") {
         space.current = false;
