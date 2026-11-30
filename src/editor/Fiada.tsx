@@ -311,6 +311,7 @@ export function FiadaPanel() {
           </h3>
           <button
             ref={viewTrigger}
+            className={styles.iconText}
             disabled={s.busy || !!s.preview}
             onClick={() => {
               s.inspect({
@@ -324,6 +325,7 @@ export function FiadaPanel() {
               });
             }}
           >
+            <Icon name="wallConstruction" />
             Ver vista construtiva
           </button>
         </section>

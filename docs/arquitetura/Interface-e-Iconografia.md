@@ -2,7 +2,7 @@
 
 ## Cores da vista construtiva — T-045
 
-Em Planta, as propriedades da parede selecionada oferecem acesso discreto à vista construtiva ao lado do título, somente com `Icon/wallConstruction→ScanEye`, dica por mouse/foco e nome acessível. O botão permite consulta em somente leitura, respeita processamento e não aparece nas propriedades do pavimento ou de outros elementos. Em Fiada, manter o acesso textual existente. Sem botão global novo; retorno e navegação pertencem a Editor e interação.
+Em Planta, as propriedades da parede selecionada oferecem acesso discreto à vista construtiva ao lado do título, somente com `Icon/wallConstruction→ScanEye`, dica por mouse/foco e nome acessível. O botão permite consulta em somente leitura, respeita processamento e não aparece nas propriedades do pavimento ou de outros elementos. Em Fiada, usar o mesmo ícone junto ao texto existente. Sem botão global novo; retorno e navegação pertencem a Editor e interação.
 
 Na consulta frontal da parede, usar terracota suave para tijolos comuns, terracota mais escura com borda reforçada para meios e preenchimento verde claro da peça inteira para canaletas, conservando o desenho do canal. Grautes verticais usam faixas azul acinzentadas translúcidas, com largura gráfica limitada em tela; preenchimentos horizontais usam traço verde. Aço horizontal mantém azul escuro e traço interrompido, grampos mantêm roxo e pendências permanecem vermelhas com tracejado/marcador. Seleção conserva realce próprio. Cores não substituem formas, tipos e informações textuais.
 
