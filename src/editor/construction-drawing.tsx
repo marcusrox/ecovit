@@ -517,7 +517,8 @@ export function ConstructionGeometry({
                     x={x}
                     y={y}
                     textAnchor="middle"
-                    fontSize="10"
+                    fontSize={position && !s.profile ? 11 : 10}
+                    fontWeight={position && !s.profile ? 600 : undefined}
                     transform={
                       s.profile && !position
                         ? `rotate(-90 ${x} ${y})`

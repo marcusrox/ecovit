@@ -54,6 +54,25 @@ function fixture() {
 }
 
 describe("T-047 preparação das vistas", () => {
+  it("aproxima rótulos dos topos individuais, inclusive da parede frontal mais baixa", () => {
+    const { doc, options } = fixture();
+    const prepared = preparePages(doc, options);
+    const view = constructionPageLayout(
+      prepared,
+      prepared.constructions[0],
+      20,
+      (s) => s.length * 5,
+      doc.project.name,
+    );
+    const low = doc.model.walls[1];
+    const label = view.printLabels.sections[low.id];
+    expect(
+      view.camera.y - low.height * view.camera.scale - label.y,
+    ).toBeCloseTo(10);
+    expect(label.y).toBeGreaterThan(
+      view.printLabels.sections[doc.model.walls[0].id].y,
+    );
+  });
   it("distribui nomes de paredes curtas sem sobreposição e mantém identificações completas", () => {
     const { doc, options, wall } = fixture();
     doc.model.walls = Array.from({ length: 8 }, (_, i) =>

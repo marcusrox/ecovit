@@ -84,7 +84,9 @@ export function constructionPageLayout(
       (a, b) => a.from + a.to - (b.from + b.to),
     )) {
       const labelWidth =
-        measure(`${section.name}${section.profile ? " · perfil" : ""}`) + 10;
+        measure(`${section.name}${section.profile ? " · perfil" : ""}`) *
+          (section.profile ? 1 : 1.1) +
+        10;
       const x = Math.max(
         10 * PX + labelWidth / 2,
         Math.min(
@@ -132,6 +134,32 @@ export function constructionPageLayout(
     x: cameraX,
     y: top + annotationHeight + (availableHeight + geometryHeight) / 2,
   };
+  // Anchor each caption to its visible wall top, rather than the page header.
+  // Move upward only to avoid a taller neighbour or another caption.
+  const placed: { from: number; to: number; y: number }[] = [];
+  for (const section of projection.sections) {
+    const position = printLabels.sections[section.wallId];
+    if (!position) continue;
+    const labelWidth =
+      measure(`${section.name}${section.profile ? " · perfil" : ""}`) *
+        (section.profile ? 1 : 1.1) +
+      10;
+    const from = position.x - labelWidth / 2,
+      to = position.x + labelWidth / 2;
+    const visibleTop = Math.max(
+      section.height,
+      ...projection.sections
+        .filter((v) => camera.x + v.from * s < to && camera.x + v.to * s > from)
+        .map((v) => v.height),
+    );
+    let y = camera.y - visibleTop * s - 10;
+    while (
+      placed.some((v) => from < v.to && to > v.from && Math.abs(y - v.y) < 16)
+    )
+      y -= 16;
+    position.y = y;
+    placed.push({ from, to, y });
+  }
   const notes = [
     ...new Set(
       projection.elements.flatMap((e) =>
