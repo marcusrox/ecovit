@@ -1,3 +1,4 @@
+import { selectElement } from "./element-picker";
 import { CURRENT_PROJECT_FORMAT } from "../../src/domain/project-format";
 import { blockEditing } from "./auth";
 import { test, expect, type Page } from "./auth";
@@ -258,9 +259,7 @@ test(
       y: 45000,
     });
     await page.getByRole("button", { name: "Refazer", exact: true }).click();
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption((await state(page)).model.measurements[0].id);
+    await selectElement(page, (await state(page)).model.measurements[0].id);
     await expect(
       page.getByRole("complementary", { name: "Propriedades da medida" }),
     ).toContainText("500 cm");
@@ -319,9 +318,7 @@ test(
     expect((await state(page)).model.measurements).toEqual(
       output.model.measurements,
     );
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(output.model.measurements[0].id);
+    await selectElement(page, output.model.measurements[0].id);
     await page
       .getByRole("button", { name: "Excluir medida", exact: true })
       .click();
@@ -559,9 +556,7 @@ test(
       (await state(page)).model.measurements[0].offset,
     );
     await page.getByRole("button", { name: "Selecionar", exact: true }).click();
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption((await state(page)).model.measurements[1].id);
+    await selectElement(page, (await state(page)).model.measurements[1].id);
     for (const [width, height] of [
       [1366, 768],
       [1280, 720],
@@ -613,9 +608,7 @@ test(
     await blockEditing(second);
     await expect(measure(second)).toBeDisabled();
     const m = (await state(second)).model.measurements[0];
-    await second
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(m.id);
+    await selectElement(second, m.id);
     await expect(
       second.getByRole("button", { name: "Excluir medida", exact: true }),
     ).toBeDisabled();

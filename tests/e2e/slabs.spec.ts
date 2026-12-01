@@ -1,3 +1,4 @@
+import { selectElement } from "./element-picker";
 import { CURRENT_PROJECT_FORMAT } from "../../src/domain/project-format";
 import { test, expect, type Page } from "./auth";
 import { readFile } from "node:fs/promises";
@@ -177,9 +178,7 @@ test(
       slab = before.model.slabs[0];
     expect(before.schemaVersion).toBe(CURRENT_PROJECT_FORMAT);
     expect(slab.openings).toHaveLength(1);
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(slab.id);
+    await selectElement(page, slab.id);
     await drag(page, [6, 3], [8, 4]);
     const moved = await exported(page);
     expect(moved.model.slabs[0].contour[0]).toEqual({ x: 2500, y: 1250 });
@@ -239,14 +238,10 @@ test(
     await opening(page);
     const d = await exported(page),
       slab = d.model.slabs[0];
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(slab.openings[0].id);
+    await selectElement(page, slab.openings[0].id);
     await drag(page, [3, 3], [0, 3]);
     expect((await exported(page)).model).toEqual(d.model);
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(slab.id);
+    await selectElement(page, slab.id);
     await drag(page, [16, 6], [4, 6]);
     expect((await exported(page)).model).toEqual(d.model);
     await page.getByRole("button", { name: "Parede", exact: true }).click();
@@ -256,9 +251,7 @@ test(
     expect(extended.model.walls).toHaveLength(0);
     await page.getByRole("button", { name: "Desfazer", exact: true }).click();
     expect((await exported(page)).model).toEqual(d.model);
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(slab.id);
+    await selectElement(page, slab.id);
     await page
       .getByRole("button", { name: "Redesenhar contorno", exact: true })
       .click();
@@ -329,9 +322,7 @@ test(
     await expect(
       page.getByRole("heading", { name: "Parede 1", exact: true }),
     ).toBeVisible();
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(d.model.slabs[0].id);
+    await selectElement(page, d.model.slabs[0].id);
     await expect(page.getByLabel("Propriedades da laje")).toBeVisible();
     await page.getByLabel("Pavimento", { exact: true }).selectOption(other);
     await page.getByRole("button", { name: "Fiada", exact: true }).click();
@@ -341,9 +332,7 @@ test(
         .first(),
     ).toBeVisible();
     await page.getByRole("button", { name: "Planta", exact: true }).click();
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(d.model.slabs[1].id);
+    await selectElement(page, d.model.slabs[1].id);
     await page
       .getByRole("button", { name: "Adicionar abertura", exact: true })
       .click();
@@ -393,9 +382,7 @@ test(
       [900, 680],
     ]) {
       await page.setViewportSize({ width, height });
-      await page
-        .getByLabel("Selecionar elemento", { exact: true })
-        .selectOption((await exported(page)).model.slabs[0].id);
+      await selectElement(page, (await exported(page)).model.slabs[0].id);
       await expect(
         page.getByRole("button", { name: "Redesenhar contorno", exact: true }),
       ).toBeVisible();
@@ -471,9 +458,7 @@ test(
     await opening(page);
     const initial = await exported(page),
       slab = initial.model.slabs[0];
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(slab.id);
+    await selectElement(page, slab.id);
     await page
       .getByRole("button", { name: "Redesenhar contorno", exact: true })
       .click();
@@ -507,18 +492,14 @@ test(
     await expect(page.getByRole("alert")).toContainText(/Aberturas/);
     await page.getByRole("button", { name: "Cancelar", exact: true }).click();
     expect((await exported(page)).model).toEqual(concave.model);
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(slab.openings[0].id);
+    await selectElement(page, slab.openings[0].id);
     await page
       .getByRole("button", { name: "Excluir abertura", exact: true })
       .click();
     expect((await exported(page)).model.slabs[0].openings).toHaveLength(0);
     await page.getByRole("button", { name: "Desfazer", exact: true }).click();
     expect((await exported(page)).model).toEqual(concave.model);
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(slab.id);
+    await selectElement(page, slab.id);
     page.once("dialog", (d) => d.dismiss());
     await page
       .getByRole("button", { name: "Excluir laje", exact: true })
@@ -549,9 +530,7 @@ test(
     await page.mouse.move(3, 3);
     await page.mouse.up();
     expect((await exported(page)).model).toEqual(initial.model);
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(slab.id);
+    await selectElement(page, slab.id);
     await page
       .getByLabel("Adicionar capa de concreto", { exact: true })
       .check();
@@ -726,7 +705,7 @@ test(
     });
     d = addFloor(d, { name: "Vazio", level: 56000, defaultHeight: 28000 });
     await load(page, d);
-    const selector = page.getByLabel("Selecionar elemento", { exact: true });
+    const selector = page.getByLabel("Elementos do pavimento", { exact: true });
     await expect(selector).toHaveCount(1);
     await expect(selector.locator("optgroup")).toHaveCount(2);
     await expect(selector.locator('optgroup[label="Laje"] option')).toHaveText([
@@ -743,6 +722,9 @@ test(
       [900, 680],
     ]) {
       await page.setViewportSize({ width, height });
+      await page
+        .getByRole("button", { name: "Selecionar elemento", exact: true })
+        .click();
       await expect(selector).toBeVisible();
       expect(
         await page.evaluate(
@@ -752,8 +734,12 @@ test(
       await page.screenshot({
         path: `.tools/m42-elements-${info.project.name}-${width}.png`,
       });
+      await page.keyboard.press("Escape");
     }
     await page.setViewportSize({ width: 1440, height: 1000 });
+    await page
+      .getByRole("button", { name: "Selecionar elemento", exact: true })
+      .click();
     await selector.focus();
     await page.keyboard.press("Home");
     await page.keyboard.press("ArrowDown");
@@ -764,29 +750,25 @@ test(
       .selectOption(d.model.slabs[0].openings[0].id);
     await expect(selector).toHaveValue(d.model.slabs[0].openings[0].id);
     await page.getByRole("button", { name: "Parede", exact: true }).click();
-    await selector.selectOption(d.model.slabs[0].id);
-    await selector.selectOption(d.model.slabs[0].openings[0].id);
+    await selectElement(page, d.model.slabs[0].id);
+    await selectElement(page, d.model.slabs[0].openings[0].id);
     await expect(
       page.getByRole("button", { name: "Selecionar", exact: true }),
     ).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByLabel("Propriedades da laje")).toContainText(
       "ABERTURA DE LAJE",
     );
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(d.model.slabs[0].id);
+    await selectElement(page, d.model.slabs[0].id);
     await page
       .getByRole("button", { name: "Adicionar abertura", exact: true })
       .click();
     await click(page, 2, 2);
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(d.model.openings[0].id);
+    await selectElement(page, d.model.openings[0].id);
     await expect(page.getByLabel("Desenho de laje")).toHaveCount(0);
     await expect(selector).toHaveValue(d.model.openings[0].id);
     await expect(page.getByLabel("Propriedades do vão")).toBeVisible();
     expect((await exported(page)).model).toEqual(d.model);
-    await selector.selectOption(d.model.slabs[0].id);
+    await selectElement(page, d.model.slabs[0].id);
     await page
       .getByRole("button", { name: "Redesenhar contorno", exact: true })
       .click();
@@ -814,7 +796,7 @@ test(
       "Vãos de parede",
     );
     await expect(selector).toHaveValue("");
-    await selector.selectOption(d.model.openings[1].id);
+    await selectElement(page, d.model.openings[1].id);
     await page.getByRole("button", { name: "Fiada", exact: true }).click();
     await expect(selector).toHaveCount(0);
     await page.getByRole("button", { name: "Planta", exact: true }).click();
@@ -852,8 +834,7 @@ test(
     await expect(
       page.getByText("CONFIRMAR NOVO VÃO", { exact: true }),
     ).toBeVisible();
-    const selector = page.getByLabel("Selecionar elemento", { exact: true });
-    await selector.selectOption(d.model.openings[0].id);
+    await selectElement(page, d.model.openings[0].id);
     await expect(
       page.getByText("CONFIRMAR NOVO VÃO", { exact: true }),
     ).toHaveCount(0);
@@ -861,7 +842,7 @@ test(
       "70",
     );
     for (const o of d.model.openings) {
-      await selector.selectOption(o.id);
+      await selectElement(page, o.id);
       await expect(page.getByLabel("Base do vão", { exact: true })).toHaveValue(
         String(o.base / 100),
       );
@@ -869,9 +850,9 @@ test(
         page.getByText("VÃO SELECIONADO", { exact: true }),
       ).toBeVisible();
     }
-    await selector.selectOption(d.model.slabs[0].id);
+    await selectElement(page, d.model.slabs[0].id);
     await expect(page.getByLabel("Propriedades da laje")).toBeVisible();
-    await selector.selectOption("");
+    await selectElement(page, "");
     await expect(page.getByLabel("Propriedades do vão")).toHaveCount(0);
     expect((await exported(page)).model).toEqual(d.model);
     await expect(
@@ -888,7 +869,9 @@ test(
       const d = overlapFixture();
       d.model.openings[0].kind = kind;
       await load(page, d);
-      const selector = page.getByLabel("Selecionar elemento", { exact: true });
+      const selector = page.getByLabel("Elementos do pavimento", {
+        exact: true,
+      });
       await click(page, 12, 8);
       await expect(selector).toHaveValue(d.model.slabs[0].id);
       await click(page, 12, 4.5);
@@ -897,7 +880,7 @@ test(
       ).toBeVisible();
       await click(page, 6, 4.5);
       await expect(selector).toHaveValue(d.model.openings[0].id);
-      await selector.selectOption(d.model.slabs[0].id);
+      await selectElement(page, d.model.slabs[0].id);
       await click(page, 6, 4.5);
       await expect(selector).toHaveValue(d.model.openings[0].id);
       await expect(
@@ -917,9 +900,7 @@ test(
   async ({ page }) => {
     const d = overlapFixture();
     await load(page, d);
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(d.model.slabs[0].id);
+    await selectElement(page, d.model.slabs[0].id);
     await drag(page, [6, 4.5], [6, 6.5]);
     const moved = await exported(page);
     expect(moved.model.slabs[0].contour[0].y).toBe(2500);
@@ -930,9 +911,7 @@ test(
     d.model.walls[0].a.y = 0;
     d.model.walls[0].b.y = 0;
     await load(page, d);
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(d.model.slabs[0].id);
+    await selectElement(page, d.model.slabs[0].id);
     await drag(page, [8, 0], [8, -2]);
     const edged = await exported(page);
     expect(edged.model.slabs[0].contour[0].y).toBe(-2500);
@@ -952,15 +931,11 @@ test(
       base: 14000,
     });
     await load(page, d);
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(d.model.slabs[0].id);
+    await selectElement(page, d.model.slabs[0].id);
     await click(page, 6, 4.5);
     const choices = page.getByRole("group", { name: "Elementos sobrepostos" });
     await expect(choices).toBeVisible();
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(d.model.openings[0].id);
+    await selectElement(page, d.model.openings[0].id);
     await expect(choices).toHaveCount(0);
     await expect(page.getByLabel("Propriedades do vão")).toBeVisible();
     expect((await exported(page)).model).toEqual(d.model);
@@ -986,9 +961,7 @@ test(
       openings: [],
     };
     await load(page, putSlab(d, slab));
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(slab.id);
+    await selectElement(page, slab.id);
     const panel = page.getByLabel("Propriedades da laje", { exact: true });
     const type = panel.getByLabel("Tipo de laje", { exact: true });
     const height = panel.getByLabel("Altura da estrutura (H)", { exact: true });
@@ -1064,15 +1037,11 @@ test(
         .locator("+ dd"),
     ).toHaveText("-17 cm");
     await page.getByRole("button", { name: "Desfazer", exact: true }).click();
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(slab.id);
+    await selectElement(page, slab.id);
     await expect(type).toHaveValue("");
     expect((await exported(page)).model).toEqual(initial);
     await page.getByRole("button", { name: "Refazer", exact: true }).click();
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(slab.id);
+    await selectElement(page, slab.id);
     expect((await exported(page)).model).toEqual(saved.model);
     await capa.uncheck();
     await expect(panel).toContainText("Espessura total: 12 cm");
@@ -1100,9 +1069,7 @@ test(
       .first()
       .click();
     await expect(page.getByRole("status")).toContainText("Salvo");
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(slab.id);
+    await selectElement(page, slab.id);
     await expect(type).toHaveValue("lattice-eps");
     await expect(height).toHaveValue("1200");
     await expect(capa).not.toBeChecked();
@@ -1143,20 +1110,14 @@ test(
       ],
     };
     await load(page, putSlab(d, slab));
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(slab.id);
+    await selectElement(page, slab.id);
     const panel = page.getByLabel("Propriedades da laje", { exact: true });
     const type = panel.getByLabel("Tipo de laje", { exact: true });
     await expect(type).toHaveValue("hollow-core");
     const baseline = await exported(page);
     await type.selectOption("solid");
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(slab.openings[0].id);
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(slab.id);
+    await selectElement(page, slab.openings[0].id);
+    await selectElement(page, slab.id);
     await expect(type).toHaveValue("hollow-core");
     for (const flags of [
       { readonly: true, busy: false },
@@ -1192,9 +1153,7 @@ test(
     await expect(type).toBeEnabled();
     await page.getByRole("button", { name: "Projetos", exact: true }).click();
     await load(page, baseline);
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(slab.id);
+    await selectElement(page, slab.id);
     await expect(type).toHaveValue("hollow-core");
     expect((await exported(page)).model.slabs).toEqual(baseline.model.slabs);
     await page.screenshot({ path: ".tools/t029-properties-desktop.png" });

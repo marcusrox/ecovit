@@ -1,3 +1,4 @@
+import { selectElement } from "./element-picker";
 import { CURRENT_PROJECT_FORMAT } from "../../src/domain/project-format";
 import { test, expect, rejectSaves, type Page } from "./auth";
 import {
@@ -36,7 +37,7 @@ async function choose(p: Page, id: string) {
   )!.floorId;
   if (floorId !== current.active)
     await p.getByLabel("Pavimento", { exact: true }).selectOption(floorId);
-  await p.getByLabel("Selecionar elemento", { exact: true }).selectOption(id);
+  await selectElement(p, id);
 }
 async function open(p: Page) {
   await p.getByRole("button", { name: "Orçamento", exact: true }).click();

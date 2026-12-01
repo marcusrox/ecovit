@@ -1,3 +1,4 @@
+import { selectElement } from "./element-picker";
 import { test, expect, blockEditing, type Page } from "./auth";
 import {
   createProject,
@@ -198,9 +199,7 @@ test(
     await click(page, 10000, 10000);
     await expect(page.getByLabel("Nome do ambiente")).toHaveValue("Ambiente 1");
     const original = await state(page);
-    await page
-      .getByLabel("Selecionar elemento")
-      .selectOption(original.model.roomBoundaries[1].id);
+    await selectElement(page, original.model.roomBoundaries[1].id);
     await page
       .getByRole("button", { name: "Excluir linha", exact: true })
       .click();
@@ -218,9 +217,7 @@ test(
     await page.getByRole("button", { name: "Fechamento", exact: true }).click();
     await draw(page, [30000, 0], [30000, 40000], 4);
     expect((await state(page)).model.roomLabels[0].review).toBe(true);
-    await page
-      .getByLabel("Selecionar elemento")
-      .selectOption(original.model.roomLabels[0].id);
+    await selectElement(page, original.model.roomLabels[0].id);
     await expect(
       page.getByText("Revisar ambiente", { exact: true }),
     ).toBeVisible();
@@ -250,7 +247,7 @@ test(
     await expect(page.getByRole("status")).toContainText("Salvo");
     const original = (await state(page)).model.roomLabels[0];
     const boundary = (await state(page)).model.roomBoundaries[1];
-    await page.getByLabel("Selecionar elemento").selectOption(boundary.id);
+    await selectElement(page, boundary.id);
     await page
       .getByRole("button", { name: "Excluir linha", exact: true })
       .click();
@@ -405,7 +402,7 @@ test(
       await page.mouse.up();
       await expect(page.getByRole("status")).toContainText("Salvo");
     };
-    await page.getByLabel("Selecionar elemento").selectOption(boundaryId);
+    await selectElement(page, boundaryId);
     await drag([30000, 20000], [40000, 20000]);
     await expect
       .poll(async () => (await state(page)).model.roomBoundaries[1].a.x)
@@ -415,7 +412,7 @@ test(
     await expect
       .poll(async () => (await state(page)).model.roomLabels[0].review)
       .toBe(false);
-    await page.getByLabel("Selecionar elemento").selectOption(boundaryId);
+    await selectElement(page, boundaryId);
     await drag([30000, 0], [30000, 2000]);
     await expect
       .poll(async () => (await state(page)).model.roomBoundaries[1].a.y)
@@ -481,7 +478,7 @@ test(
       ),
     ).toHaveCount(0);
     await page.getByRole("button", { name: "Planta", exact: true }).click();
-    await page.getByLabel("Selecionar elemento").selectOption(selectedId);
+    await selectElement(page, selectedId);
     await blockEditing(page);
     await expect(label).toBeDisabled();
     await expect(boundary).toBeDisabled();
@@ -536,11 +533,11 @@ test(
     await page.screenshot({ path: ".tools/room-areas/report.png" });
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Desfazer", exact: true }).click();
-    await page.getByLabel("Selecionar elemento").selectOption(initial.model.roomLabels[0].id);
+    await selectElement(page, initial.model.roomLabels[0].id);
     await expect(excluded).not.toBeChecked();
     await expect(properties).toContainText("12,00 m²");
     await page.getByRole("button", { name: "Refazer", exact: true }).click();
-    await page.getByLabel("Selecionar elemento").selectOption(initial.model.roomLabels[0].id);
+    await selectElement(page, initial.model.roomLabels[0].id);
     await expect(excluded).toBeChecked();
     const download = page.waitForEvent("download");
     await page
@@ -556,9 +553,7 @@ test(
       .getByRole("button", { name: /T-018 Ambientes/ })
       .first()
       .click();
-    await page
-      .getByLabel("Selecionar elemento")
-      .selectOption(file.model.roomLabels[0].id);
+    await selectElement(page, file.model.roomLabels[0].id);
     await expect(excluded).toBeChecked();
     await blockEditing(page);
     await expect(excluded).toBeDisabled();

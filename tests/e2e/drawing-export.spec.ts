@@ -1,3 +1,4 @@
+import { selectElement } from "./element-picker";
 import { test, expect, type Page } from "./auth";
 import { readFile } from "node:fs/promises";
 import { PDFDocument } from "pdf-lib";
@@ -522,9 +523,7 @@ test(
   async ({ page }) => {
     const fixture = await open(page);
     const original = await downloadProject(page);
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(fixture.model.openings[0].id);
+    await selectElement(page, fixture.model.openings[0].id);
     await page.getByLabel("Largura do vão", { exact: true }).fill("75");
     await page
       .getByRole("button", { name: "Exportar desenhos", exact: true })

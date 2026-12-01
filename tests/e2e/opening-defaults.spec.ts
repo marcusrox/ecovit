@@ -1,3 +1,4 @@
+import { selectElement } from "./element-picker";
 import { expect, test, type Page } from "./auth";
 import {
   createProject,
@@ -67,9 +68,7 @@ test(
       type: "sliding",
       orientation: 0,
     });
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption((await doc(page)).model.openings[0].id);
+    await selectElement(page, (await doc(page)).model.openings[0].id);
     await page.getByLabel("Tipo da esquadria").selectOption("tilt");
     await expect(
       page.getByRole("button", { name: "Alternar orientação" }),
@@ -185,9 +184,7 @@ test(
     await page.setViewportSize({ width: 1366, height: 768 });
     const imported = await doc(page);
     for (const index of [0, 4, 8]) {
-      await page
-        .getByLabel("Selecionar elemento", { exact: true })
-        .selectOption(imported.model.openings[index].id);
+      await selectElement(page, imported.model.openings[index].id);
       await page
         .getByRole("button", { name: "Enquadrar", exact: true })
         .click();

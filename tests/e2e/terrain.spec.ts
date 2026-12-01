@@ -1,3 +1,4 @@
+import { selectElement } from "./element-picker";
 import { remoteSnapshot } from "./auth";
 import { blockEditing } from "./auth";
 import { expect, test, type Page } from "./auth";
@@ -180,9 +181,7 @@ test(
     await page.keyboard.press("Control+y");
     expect((await state(page)).model.terrain!.compass).toEqual(c);
     // Removing only the selected rose must preserve the terrain and its transform.
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(`compass:${base.model.terrain!.id}`);
+    await selectElement(page, `compass:${base.model.terrain!.id}`);
     await page.keyboard.press("Delete");
     expect((await state(page)).model.terrain!.compass).toEqual({
       ...c,
@@ -201,9 +200,7 @@ test(
       await page
         .getByRole("button", { name: "Enquadrar", exact: true })
         .click();
-      await page
-        .getByLabel("Selecionar elemento", { exact: true })
-        .selectOption(`compass:${base.model.terrain!.id}`);
+      await selectElement(page, `compass:${base.model.terrain!.id}`);
       await expect(checkbox).toBeInViewport();
       expect(await panel(page).getByRole("spinbutton").count()).toBe(0);
       await page.screenshot({ path: info.outputPath(`rosa-${width}.png`) });

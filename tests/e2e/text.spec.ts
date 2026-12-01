@@ -1,3 +1,4 @@
+import { selectElement } from "./element-picker";
 import { test, expect, type Page } from "./auth";
 import { createProject, type Project } from "../../src/domain/project";
 import { newText, textSchema } from "../../src/domain/text";
@@ -181,9 +182,7 @@ test(
     doc.model.texts = [t];
     await open(page, doc);
     await page.getByRole("button", { name: "Enquadrar", exact: true }).click();
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(t.id);
+    await selectElement(page, t.id);
     const p = await at(page, -500, 500);
     await page.mouse.move(p.x, p.y);
     await page.mouse.down();
@@ -285,17 +284,13 @@ test(
     await open(page, doc);
     await click(page, 1000, 500);
     expect((await state(page)).select).toBe(doc.model.texts[1].id);
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(t.id);
+    await selectElement(page, t.id);
     await page.getByLabel("Tamanho do texto (cm)").fill("9");
     await page.getByRole("button", { name: "Parede", exact: true }).click();
     expect((await state(page)).draft).toBeNull();
     expect((await state(page)).doc.model.texts[0].content).toBe(t.content);
     await page.getByRole("button", { name: "Selecionar", exact: true }).click();
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(doc.model.walls[0].id);
+    await selectElement(page, doc.model.walls[0].id);
     const handle = await at(page, 0, 0);
     await page.mouse.move(handle.x, handle.y);
     await page.mouse.down();
@@ -303,9 +298,7 @@ test(
     await page.mouse.up();
     await saved(page);
     expect((await state(page)).select).toBe(doc.model.walls[0].id);
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(t.id);
+    await selectElement(page, t.id);
     await page.evaluate(async () => {
       const file = "/src/state/store.ts";
       (await import(file)).useStore.setState({ readonly: true });
@@ -343,9 +336,7 @@ test(
     doc.model.texts = [first, second];
     await open(page, doc);
     const field = page.getByLabel("Conteúdo do texto");
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(first.id);
+    await selectElement(page, first.id);
     await field.fill("Salvo ao selecionar outro");
     await click(page, second.x + 1000, second.y + 500);
     await saved(page);

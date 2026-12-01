@@ -1,3 +1,4 @@
+import { selectElement } from "./element-picker";
 import { CURRENT_PROJECT_FORMAT } from "../../src/domain/project-format";
 import { blockEditing } from "./auth";
 import { test, expect, type Page } from "./auth";
@@ -63,14 +64,13 @@ test(
       buffer: Buffer.from(JSON.stringify(doc)),
     });
     await settled(page);
-    const select = page.getByLabel("Selecionar elemento", { exact: true });
     const wall = await at(page, 5000, 625);
     await page.mouse.click(wall.x, wall.y);
     await page
       .getByRole("button", { name: "Recolher propriedades", exact: true })
       .click();
     const before = await state(page);
-    await select.selectOption(object.id);
+    await selectElement(page, object.id);
     await expect(
       page.getByRole("complementary", { name: "Propriedades do objeto" }),
     ).toHaveCount(0);
@@ -93,7 +93,7 @@ test(
       page.getByRole("complementary", { name: "Inspeção de fiadas" }),
     ).toHaveCount(0);
     await page.getByRole("button", { name: "Planta", exact: true }).click();
-    await select.selectOption(object.id);
+    await selectElement(page, object.id);
     await expect(
       page.getByRole("complementary", { name: "Propriedades do objeto" }),
     ).toHaveCount(0);
@@ -137,9 +137,7 @@ async function insert(page: Page, name = "Sofá", category = "Sala") {
   await settled(page);
   const s = await state(page);
   const e = s.doc.model.imageElements.at(-1)!;
-  await page
-    .getByLabel("Selecionar elemento", { exact: true })
-    .selectOption(e.id);
+  await selectElement(page, e.id);
   return e;
 }
 
@@ -270,9 +268,10 @@ for (const kind of ["catalog", "custom"] as const) {
         const p = await at(page, 25000, 20000);
         await page.mouse.click(p.x, p.y);
         await settled(page);
-        await page
-          .getByLabel("Selecionar elemento", { exact: true })
-          .selectOption((await state(page)).doc.model.imageElements[0].id);
+        await selectElement(
+          page,
+          (await state(page)).doc.model.imageElements[0].id,
+        );
       }
       const panel = page.getByRole("complementary", {
         name: "Propriedades do objeto",
@@ -330,15 +329,11 @@ for (const kind of ["catalog", "custom"] as const) {
       );
       await page.getByRole("button", { name: /Desfazer/ }).click();
       await settled(page);
-      await page
-        .getByLabel("Selecionar elemento", { exact: true })
-        .selectOption(original.id);
+      await selectElement(page, original.id);
       await expect(horizontal).toHaveAttribute("aria-pressed", "false");
       await page.getByRole("button", { name: /Refazer/ }).click();
       await settled(page);
-      await page
-        .getByLabel("Selecionar elemento", { exact: true })
-        .selectOption(original.id);
+      await selectElement(page, original.id);
       await vertical.click();
       await settled(page);
       await expect.poll(async () => (await probe())?.sy).toBe(-1);
@@ -438,9 +433,7 @@ for (const kind of ["catalog", "custom"] as const) {
         .first()
         .click();
       await blockEditing(other);
-      await other
-        .getByLabel("Selecionar elemento", { exact: true })
-        .selectOption(original.id);
+      await selectElement(other, original.id);
       await expect(
         other.getByRole("button", {
           name: "Espelhar horizontalmente",
@@ -507,9 +500,7 @@ test(
     await page.getByRole("button", { name: "Refazer", exact: true }).click();
     await settled(page);
     expect((await state(page)).doc.model.imageElements[0]).toEqual(edited);
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(edited.id);
+    await selectElement(page, edited.id);
     await panel.getByRole("button", { name: "Duplicar imagem" }).click();
     await settled(page);
     expect((await state(page)).doc.model.imageElements).toHaveLength(2);
@@ -563,9 +554,7 @@ test(
     let s = await state(page);
     expect(s.doc.model.customImageAssets).toHaveLength(1);
     expect(s.doc.model.imageElements[0].width).toBe(10000);
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(s.doc.model.imageElements[0].id);
+    await selectElement(page, s.doc.model.imageElements[0].id);
     await page.getByRole("button", { name: "Duplicar imagem" }).click();
     await settled(page);
     s = await state(page);
@@ -816,9 +805,7 @@ test(
     await page.getByRole("button", { name: "Refazer", exact: true }).click();
     await settled(page);
     expect((await state(page)).doc.model.imageElements[0]).toEqual(widened);
-    await page
-      .getByLabel("Selecionar elemento", { exact: true })
-      .selectOption(e.id);
+    await selectElement(page, e.id);
     await panel.getByLabel("Rotação (graus)").fill("45");
     await panel.getByRole("button", { name: "Aplicar imagem" }).click();
     await settled(page);

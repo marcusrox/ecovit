@@ -1,3 +1,4 @@
+import { selectElement } from "./element-picker";
 import { withoutResult } from "../../src/domain/project";
 import { blockEditing } from "./auth";
 import { test, expect, type Page } from "./auth";
@@ -204,25 +205,21 @@ test(
     await page.keyboard.press("Delete");
     expect(await exported(page)).toEqual(before);
     await click(page, 5, 0.5);
-    await expect(page.getByLabel("Selecionar elemento")).toHaveValue(
+    await expect(page.getByLabel("Elementos do pavimento")).toHaveValue(
       d.model.openings[0].id,
     );
     await click(page, 7, 0.5);
     await expect(
       page.getByLabel("Altura da parede", { exact: true }),
     ).toBeVisible();
-    await page
-      .getByLabel("Selecionar elemento")
-      .selectOption(d.model.slabs[0].id);
+    await selectElement(page, d.model.slabs[0].id);
     await drag(page, [7, 0.5], [8, 1.5]);
     await expect(page.getByRole("status")).toContainText("Salvo");
     let changed = await exported(page);
     expect(changed.model.slabs[0].contour[0]).toEqual({ x: m, y: m });
     expect(changed.model.slabs[1]).toEqual(before.model.slabs[1]);
     await page.getByRole("button", { name: "Desfazer", exact: true }).click();
-    await page
-      .getByLabel("Selecionar elemento")
-      .selectOption(d.model.slabs[0].id);
+    await selectElement(page, d.model.slabs[0].id);
     await drag(page, [8, 0], [8, -1]);
     await expect(page.getByRole("status")).toContainText("Salvo");
     changed = await exported(page);
@@ -266,9 +263,7 @@ test(
     await page.getByRole("button", { name: "Planta", exact: true }).click();
     await expect(select).toHaveValue("none");
     await select.selectOption("above");
-    await page
-      .getByLabel("Selecionar elemento")
-      .selectOption(d.model.slabs[0].id);
+    await selectElement(page, d.model.slabs[0].id);
     await page
       .getByRole("button", { name: "Redesenhar contorno", exact: true })
       .click();
@@ -573,7 +568,7 @@ test(
       await page.mouse.move(p.x, p.y);
       await expect(drawing).toHaveAttribute("data-module-hover", "");
       await page.mouse.click(p.x, p.y);
-      await expect(page.getByLabel("Selecionar elemento")).toHaveValue("");
+      await expect(page.getByLabel("Elementos do pavimento")).toHaveValue("");
       await expect(
         page.getByLabel("Altura da parede", { exact: true }),
       ).toHaveCount(0);
@@ -671,7 +666,7 @@ test(
     }
     await expect(page.getByText(/Pavimentos do projeto:/)).toHaveCount(0);
     await expect(page.getByTestId("floor-reference-label")).toBeVisible();
-    await page.getByLabel("Selecionar elemento").selectOption("");
+    await selectElement(page, "");
     await expect(
       page.getByRole("button", { name: "Duplicar pavimento", exact: true }),
     ).toBeVisible();

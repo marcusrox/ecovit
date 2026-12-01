@@ -95,6 +95,76 @@ async function screenPoint(page: Page, x: number, y: number) {
     { x, y },
   );
 }
+test("T-046 painel harmoniza direção, beirais e ações compactas @interface", async ({
+  page,
+}) => {
+  await load(page, true, { kind: "shed", orientation: "right" });
+  const before = await snapshot(page);
+  const panel = page.getByRole("complementary", {
+    name: "Propriedades do telhado",
+  });
+  await panel.getByLabel("Telhado selecionado").selectOption({ index: 1 });
+  const geometry = panel.getByRole("region", { name: "Geometria do telhado" });
+  for (const width of [1366, 900]) {
+    await page.setViewportSize({ width, height: 768 });
+    await geometry.scrollIntoViewIfNeeded();
+    const boxes = await Promise.all(
+      ["Esquerdo", "Direito", "Superior", "Inferior"].map((name) =>
+        geometry.getByRole("button", { name, exact: true }).boundingBox(),
+      ),
+    );
+    expect(
+      boxes.every(
+        (box) =>
+          box!.width === boxes[0]!.width && box!.height === boxes[0]!.height,
+      ),
+    ).toBe(true);
+    expect(boxes[0]!.y).toBe(boxes[1]!.y);
+    expect(boxes[2]!.y).toBe(boxes[3]!.y);
+    expect(boxes[0]!.x).toBe(boxes[2]!.x);
+    await panel.screenshot({ path: `.tools/roof-panel-geometry-${width}.png` });
+    const apply = panel.getByRole("button", {
+      name: "Aplicar alterações",
+      exact: true,
+    });
+    await apply.scrollIntoViewIfNeeded();
+    const actions = await Promise.all(
+      ["Cancelar", "Girar 90°", "Duplicar", "Excluir"].map((name) =>
+        panel.getByRole("button", { name, exact: true }).boundingBox(),
+      ),
+    );
+    expect(
+      actions.every(
+        (box) => box!.y === actions[0]!.y && box!.height === actions[0]!.height,
+      ),
+    ).toBe(true);
+    for (let i = 1; i < actions.length; i++)
+      expect(actions[i]!.x).toBeGreaterThanOrEqual(
+        actions[i - 1]!.x + actions[i - 1]!.width,
+      );
+    expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true,
+    );
+    await panel.screenshot({ path: `.tools/roof-panel-actions-${width}.png` });
+  }
+  await geometry.getByRole("button", { name: "Esquerdo", exact: true }).click();
+  await expect(
+    geometry.getByRole("button", { name: "Esquerdo", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    panel.getByRole("button", { name: "Aplicar alterações", exact: true }),
+  ).toBeEnabled();
+  await panel.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await expect(
+    geometry.getByRole("button", { name: "Direito", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await panel.getByRole("button", { name: "Girar 90°", exact: true }).click();
+  await expect(
+    panel.getByRole("button", { name: "Aplicar alterações", exact: true }),
+  ).toBeEnabled();
+  await panel.getByRole("button", { name: "Cancelar", exact: true }).click();
+  expect(await snapshot(page)).toEqual(before);
+});
 test("T-046 ajuda lateral e mensagens contextuais compactas @interface", async ({
   page,
 }) => {

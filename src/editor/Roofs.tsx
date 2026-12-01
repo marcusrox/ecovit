@@ -1210,9 +1210,12 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
                   )}
                 </label>
                 {form.kind === "shed" && (
-                  <fieldset disabled={blocked}>
-                    <legend>Lado baixo — escolha na planta ou aqui</legend>
-                    <div className={styles.actions}>
+                  <fieldset
+                    className={styles.directionField}
+                    disabled={blocked}
+                  >
+                    <legend>Lado baixo</legend>
+                    <div className={styles.directionOptions}>
                       {roofSides.map((side) => (
                         <button
                           key={side}
@@ -1223,6 +1226,7 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
                         </button>
                       ))}
                     </div>
+                    <small>Escolha aqui ou na planta.</small>
                   </fieldset>
                 )}
                 {form.kind === "gable" && (
@@ -1261,10 +1265,10 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
               </section>
               <fieldset className={ui.propertyGroup} disabled={blocked}>
                 <legend>Beirais por lado (cm)</legend>
-                <div className={styles.fields}>
+                <div className={styles.pairedFields}>
                   {roofSides.map((side) => (
                     <label className={ui.field} key={side}>
-                      Beiral {roofSideNames[side].toLowerCase()}
+                      {roofSideNames[side]}
                       <input
                         aria-label={`Beiral ${roofSideNames[side].toLowerCase()} (cm)`}
                         inputMode="decimal"
@@ -1331,7 +1335,7 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
                   {errors.geometry}
                 </p>
               )}
-              <div className={ui.propertyActions}>
+              <div className={styles.commitActions}>
                 <button
                   className={ui.propertyApply}
                   disabled={blocked || !parsed?.roof || !dirty}
@@ -1339,77 +1343,85 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
                 >
                   {original ? "Aplicar alterações" : "Criar telhado"}
                 </button>
-                <button
-                  disabled={sending}
-                  onClick={() => {
-                    setForm(original ? formOf(original) : null);
-                    setCreating(false);
-                    setMessage("");
-                  }}
-                >
-                  Cancelar
-                </button>
-              </div>
-              {original && (
-                <div className={ui.propertyActions}>
+                <div className={styles.secondaryActions}>
                   <button
-                    className={ui.iconText}
-                    disabled={blocked || !parsed?.roof}
+                    disabled={sending}
                     onClick={() => {
-                      if (parsed?.roof)
-                        setForm(formOf(rotateRoof(parsed.roof)));
+                      setForm(original ? formOf(original) : null);
+                      setCreating(false);
+                      setMessage("");
                     }}
                   >
-                    <Icon name="rotate" />
-                    Girar 90°
+                    Cancelar
                   </button>
-                  <button
-                    className={ui.iconText}
-                    disabled={blocked}
-                    onClick={() =>
-                      request(() => {
-                        setSelected(null);
-                        setForm(
-                          formOf({
-                            ...structuredClone(original),
-                            id: crypto.randomUUID(),
-                            name: `${original.name.slice(0, 90)} (cópia)`,
-                          }),
-                        );
-                        setCreating(true);
-                      })
-                    }
-                  >
-                    <Icon name="copy" />
-                    Duplicar
-                  </button>
-                  <button
-                    className={`${ui.iconText} ${ui.danger}`}
-                    disabled={blocked}
-                    onClick={() =>
-                      request(() => {
-                        const st = useStore.getState();
-                        if (st.doc) {
-                          void st.commit(
-                            setRoof(st.doc, null, original.id),
-                            "roof",
-                          );
-                          clear();
+                  {original && (
+                    <>
+                      <button
+                        className={ui.iconButton}
+                        aria-label="Girar 90°"
+                        title="Girar 90°"
+                        data-tooltip="Girar 90°"
+                        disabled={blocked || !parsed?.roof}
+                        onClick={() => {
+                          if (parsed?.roof)
+                            setForm(formOf(rotateRoof(parsed.roof)));
+                        }}
+                      >
+                        <Icon name="rotate" />
+                      </button>
+                      <button
+                        className={ui.iconButton}
+                        aria-label="Duplicar"
+                        title="Duplicar"
+                        data-tooltip="Duplicar"
+                        disabled={blocked}
+                        onClick={() =>
+                          request(() => {
+                            setSelected(null);
+                            setForm(
+                              formOf({
+                                ...structuredClone(original),
+                                id: crypto.randomUUID(),
+                                name: `${original.name.slice(0, 90)} (cópia)`,
+                              }),
+                            );
+                            setCreating(true);
+                          })
                         }
-                      })
-                    }
-                  >
-                    <Icon name="delete" />
-                    Excluir
-                  </button>
+                      >
+                        <Icon name="copy" />
+                      </button>
+                      <button
+                        className={`${ui.iconButton} ${ui.danger} ${styles.deleteAction}`}
+                        aria-label="Excluir"
+                        title="Excluir"
+                        data-tooltip="Excluir"
+                        disabled={blocked}
+                        onClick={() =>
+                          request(() => {
+                            const st = useStore.getState();
+                            if (st.doc) {
+                              void st.commit(
+                                setRoof(st.doc, null, original.id),
+                                "roof",
+                              );
+                              clear();
+                            }
+                          })
+                        }
+                      >
+                        <Icon name="delete" />
+                      </button>
+                    </>
+                  )}
                 </div>
-              )}
+              </div>
               <section
                 className={ui.propertyGroup}
                 aria-label="Prévia de perfil"
               >
                 <h3>Prévia de perfil</h3>
-                <div className={styles.actions}>
+                <div className={styles.profileControls}>
                   <label>
                     Direção do perfil
                     <select

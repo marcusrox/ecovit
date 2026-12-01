@@ -1730,16 +1730,46 @@ button.iconButton {
   left: 0;
   transform: none;
 }
-.editorApp .tools > select {
+.elementPickerTrigger {
   margin-left: auto;
-  flex: 0 1 180px;
-  max-width: 220px;
-  min-width: 100px;
+  flex: none;
 }
-@media (max-width: 1366px) {
-  .editorApp .tools > select {
-    max-width: 160px;
-  }
+.elementPickerPanel {
+  position: fixed;
+  z-index: 100;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #cdd7ca;
+  border-radius: 7px;
+  background: #fff;
+  color: #263d33;
+  box-shadow: 0 4px 18px #173a2b26;
+  font-size: 12px;
+}
+.elementPickerPanel[hidden] {
+  display: none;
+}
+.elementPickerPanel > label {
+  font-weight: 600;
+}
+.elementPickerPanel select {
+  width: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+  font: inherit;
+  color: inherit;
+  border: 1px solid #d7dfd5;
+  border-radius: 4px;
+  background: #fff;
+}
+.elementPickerPanel option {
+  padding: 5px 8px;
+}
+.elementPickerPanel optgroup {
+  font-weight: 600;
 }
 .editorApp .fiadaToolbar {
   flex: none;

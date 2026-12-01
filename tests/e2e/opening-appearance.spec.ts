@@ -1,3 +1,4 @@
+import { selectElement } from "./element-picker";
 import { CURRENT_PROJECT_FORMAT } from "../../src/domain/project-format";
 import { blockEditing } from "./auth";
 import { expect, test, type Page } from "./auth";
@@ -143,9 +144,7 @@ async function doc(page: Page): Promise<Project> {
   });
 }
 async function choose(page: Page, id: string) {
-  await page
-    .getByLabel("Selecionar elemento", { exact: true })
-    .selectOption(id);
+  await selectElement(page, id);
 }
 async function settled(page: Page) {
   await expect(page.getByLabel("Tipo da esquadria")).toBeEnabled();

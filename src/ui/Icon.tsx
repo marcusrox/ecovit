@@ -1,5 +1,6 @@
 import {
   Type,
+  ListFilter,
   RotateCw,
   Tag,
   Spline,
@@ -63,6 +64,7 @@ import styles from "./App.module.css";
 
 // Semantic names remain stable across screens; only this module imports Lucide.
 const icons = {
+  elementSelect: ListFilter,
   prices: Coins,
   referencePrice: CircleArrowDown,
   rotate: RotateCw,

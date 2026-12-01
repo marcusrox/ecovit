@@ -1,3 +1,4 @@
+import { ElementPicker } from "./ElementPicker";
 import { DrawingExport } from "./drawing-export/DrawingExport";
 import { RoomProperties } from "../editor/Rooms";
 import { TextProperties, deleteTextSelection } from "../editor/Text";
@@ -1519,8 +1520,8 @@ function EditorApp() {
                     !!editingDoc!.model.roomBoundaries.length ||
                     !!editingDoc!.model.measurements.length ||
                     !!editingDoc!.model.openings.length) && (
-                    <select
-                      aria-label="Selecionar elemento"
+                    <ElementPicker
+                      key={`${doc.project.id}-${editingDoc!.viewFloorId}`}
                       disabled={busy}
                       value={
                         (editingDoc!.model.texts.length > 0 &&
@@ -1557,14 +1558,14 @@ function EditorApp() {
                           ? selected!
                           : ""
                       }
-                      onChange={(e) => {
+                      onSelect={(id) => {
                         useStore.getState().inspect({
                           slabDraft: null,
                           slabEditing: false,
                           pendingOpening: null,
                         });
                         changeTool("select");
-                        useStore.getState().choose(e.target.value || null);
+                        useStore.getState().choose(id || null);
                       }}
                     >
                       <option value="">Selecionar elemento…</option>
@@ -1664,7 +1665,7 @@ function EditorApp() {
                           ))}
                         </optgroup>
                       )}
-                    </select>
+                    </ElementPicker>
                   )}
               </div>
             </div>
