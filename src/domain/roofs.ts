@@ -1,4 +1,34 @@
 import { LIMIT, bounds, snap, type Point, type Project } from "./project";
+import { z } from "zod";
+
+export const roofCoverTypes = [
+  "ceramic",
+  "sandwich",
+  "fiber-cement",
+  "metal",
+  "other",
+] as const;
+export const roofCoverLabels: Record<(typeof roofCoverTypes)[number], string> =
+  {
+    ceramic: "Cerâmica",
+    sandwich: "Sanduíche",
+    "fiber-cement": "Fibrocimento",
+    metal: "Metálica simples",
+    other: "Outra",
+  };
+export const roofCoverSchema = z
+  .object({
+    type: z.enum(roofCoverTypes).optional(),
+    description: z.string().trim().max(160).optional(),
+  })
+  .strict();
+const roofPrice = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
+export const roofBudgetSchema = z
+  .object({
+    coverPrice: roofPrice.optional(),
+    structurePrice: roofPrice.optional(),
+  })
+  .strict();
 
 export type RoofSide = "left" | "right" | "top" | "bottom";
 export type Roof = {
@@ -14,6 +44,8 @@ export type Roof = {
   height: number;
   pitch: number;
   eaves: Record<RoofSide, number>;
+  covering?: z.infer<typeof roofCoverSchema>;
+  budget?: z.infer<typeof roofBudgetSchema>;
 };
 export const roofSides: RoofSide[] = ["left", "right", "top", "bottom"];
 export const roofSideNames: Record<RoofSide, string> = {
@@ -31,7 +63,7 @@ export type RoofFace = {
   c: number;
 };
 
-function planes(r: Roof) {
+export function roofPlanes(r: Roof) {
   const s = r.pitch / 10000;
   return [
     { side: "left" as const, a: s, b: 0, c: r.height - s * r.x },
@@ -57,11 +89,11 @@ export function roofBounds(r: Roof) {
   };
 }
 export function roofHeight(r: Roof, p: Point) {
-  return Math.min(...planes(r).map((f) => f.a * p.x + f.b * p.y + f.c));
+  return Math.min(...roofPlanes(r).map((f) => f.a * p.x + f.b * p.y + f.c));
 }
 export function roofFaces(r: Roof): RoofFace[] {
   const box = roofBounds(r),
-    active = planes(r);
+    active = roofPlanes(r);
   return active
     .map((f) => {
       let poly: Point[] = [
@@ -152,6 +184,8 @@ export function resizeRoofCorner(
 }
 
 export function validateRoof(r: Roof, level: number) {
+  roofCoverSchema.optional().parse(r.covering);
+  roofBudgetSchema.optional().parse(r.budget);
   if (!r.name.trim() || r.name.trim().length > 100)
     throw new Error("Informe um nome com até 100 caracteres.");
   if (
@@ -217,6 +251,14 @@ export function setRoof(
     ...doc,
     model: {
       ...doc.model,
+      measurements: roof
+        ? doc.model.measurements
+        : doc.model.measurements.map((m) => {
+            if (m.mode !== "roof" || m.roofId !== id) return m;
+            const orphan = { ...m };
+            delete orphan.roofId;
+            return orphan;
+          }),
       roofs: roof
         ? (doc.model.roofs ?? []).some((r) => r.id === id)
           ? (doc.model.roofs ?? []).map((r) =>

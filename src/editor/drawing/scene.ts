@@ -1,3 +1,4 @@
+import { isPlanMeasurement } from "../../domain/measurements";
 import { drawWallBand, objectPlacement, clampPoints } from "./primitives";
 import { bounds, type LocalProject, type Point } from "../../domain/project";
 import { openingBox } from "../../domain/openings";
@@ -126,7 +127,9 @@ export function sceneBounds(
         { x: l.position.x + b.width / 2, y: l.position.y + b.height / 2 },
       );
     }
-    for (const measurement of doc.model.measurements) {
+    for (const measurement of doc.model.measurements.filter(
+      isPlanMeasurement,
+    )) {
       const l = measurementGeometry(measurement);
       points.push(measurement.a, measurement.b, l.a, l.b);
       if (scene.labels.measure) {
@@ -344,7 +347,12 @@ export function drawScene(
       ctx.restore();
     }
   } else {
-    drawMeasurements(ctx, doc.model.measurements, camera, labels.measure);
+    drawMeasurements(
+      ctx,
+      doc.model.measurements.filter(isPlanMeasurement),
+      camera,
+      labels.measure,
+    );
     const geometry = roomGeometry(doc, doc.viewFloorId);
     drawRooms(ctx, {
       doc,

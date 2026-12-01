@@ -15,6 +15,7 @@ import {
   nearMeasurement,
   roundedPoint,
   validMeasurement,
+  isPlanMeasurement,
 } from "../domain/measurements";
 import { openingBox, openingLabel, removeElement } from "../domain/openings";
 import {
@@ -43,7 +44,9 @@ export function MeasurementProperties({ doc }: { doc: LocalProject }) {
   const { select, busy, readonly } = useStore();
   const collapsed = useStore((s) => s.propertiesCollapsed);
   const setCollapsed = useStore((s) => s.setPropertiesCollapsed);
-  const m = doc.model.measurements.find((m) => m.id === select);
+  const m = doc.model.measurements
+    .filter(isPlanMeasurement)
+    .find((m) => m.id === select);
   if (!m) return null;
   if (collapsed)
     return (
@@ -68,7 +71,9 @@ export function MeasurementProperties({ doc }: { doc: LocalProject }) {
           <Icon name="right" />
         </button>
       </div>
-      <h2>Medida {doc.model.measurements.indexOf(m) + 1}</h2>
+      <h2>
+        Medida {doc.model.measurements.filter(isPlanMeasurement).indexOf(m) + 1}
+      </h2>
       <p className={styles.propertyInfo}>
         Comprimento: <strong>{measurementText(m)}</strong>
       </p>
@@ -217,7 +222,9 @@ export function useMeasurementCanvas(
       return true;
     }
     if (drag.current?.type === "offset") return up(p, alt, true);
-    const active = doc.model.measurements.find((m) => m.id === select);
+    const active = doc.model.measurements
+      .filter(isPlanMeasurement)
+      .find((m) => m.id === select);
     if (active)
       for (const end of ["a", "b"] as const) {
         if (
@@ -287,12 +294,13 @@ export function useMeasurementCanvas(
     }
     if (tool !== "select") return false;
     const hits = doc.model.measurements
+      .filter(isPlanMeasurement)
       .filter((m) => nearMeasurement(p, m, 6 / camera.scale))
       .sort((a, b) => a.id.localeCompare(b.id));
     if (!hits.length) return false;
     const all: Hit[] = hits.map((m) => ({
       id: m.id,
-      label: `Medida ${doc.model.measurements.indexOf(m) + 1} · ${measurementText(m)}`,
+      label: `Medida ${doc.model.measurements.filter(isPlanMeasurement).indexOf(m) + 1} · ${measurementText(m)}`,
     }));
     const contains = (b: {
       x: number;
@@ -386,9 +394,9 @@ export function useMeasurementCanvas(
     cancel();
     return true;
   };
-  const rendered = doc.model.measurements.map((m) =>
-    preview?.id === m.id ? preview : m,
-  );
+  const rendered = doc.model.measurements
+    .filter(isPlanMeasurement)
+    .map((m) => (preview?.id === m.id ? preview : m));
   if (preview && !rendered.some((m) => m.id === preview.id))
     rendered.push(preview);
   return {

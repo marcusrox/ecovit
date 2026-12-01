@@ -1,5 +1,15 @@
 # Estado, histórico e operações
 
+## Medidas de telhado — T-049
+
+Operação measure confirma criação/edição/exclusão/troca de referência no pavimento ativo, sem invalidar composição ou alterar orçamento. Pontos e associação são intenção; comprimentos e mensagens são derivados da revisão confirmada, prévias e ferramenta/seleção são sessão. Enter/clique no seletor confirma referência válida; Escape descarta navegação não confirmada. Cancelar gesto restaura somente o candidato da medida, não outras operações confirmadas. Excluir cobertura pela operação roof limpa roofId de suas medidas na mesma operação e preserva pontos; desfazer restaura referência e cobertura juntos. Remover pavimento remove suas cotas; duplicação remapeia referências para os novos IDs e copia pontos por valor. Cópias importadas também copiam a/b independentemente. Guardas, somente leitura, processamento e recuperação são os fluxos existentes.
+
+## Identificação e preços de telhado — T-048
+
+Identificação confirma junto ao formulário pela operação roof; preços independentes confirmam por budget no Enter/blur. Ambos preservam composição/diagnósticos da alvenaria. Cada confirmação parte do documento corrente e conserva os campos independentes: aplicar geometria/identificação não regrava preços antigos; editar um preço não substitui geometria, identificação ou o outro preço. Rascunhos de identificação/geométricos continuam no editor; os financeiros no Orçamento, com prévia e recuperação existentes. Giro, movimento e redimensionamento conservam identificação/preços; duplicação copia por valor. Histórico, cópias e exclusão/restauração preservam os dados junto à entidade. Alvo de navegação para cobertura é estado transitório da inspeção, fora do documento/histórico/arquivo.
+
+Excluir um telhado ou seu pavimento descarta os rascunhos financeiros dos IDs removidos, preservando os dos demais telhados. Desfazer a exclusão restaura somente os dados confirmados no documento, sem ressuscitar rascunhos descartados ou bloquear a exportação por uma edição antiga da entidade removida.
+
 ## Telhados — T-046
 
 Operação roof confirma intenção válida no pavimento ativo pelo fluxo normal de salvamento/histórico, sem invalidar ou recalcular composição de alvenaria. Rascunhos, escolha de perfil/sentido e visibilidade das referências são sessão, fora da intenção. Centro/escala de Planta, Fiada e Telhado compartilham a preferência local por projeto, fora do documento, histórico e transporte. Aplicar confirma o conjunto do painel em uma operação; blur não escreve. Histórico e duplicação/exclusão de pavimento incluem telhados; cópias têm identidade própria e dados independentes. A guarda específica de transição do editor resolve rascunhos antes de navegação/seleção; não migra candidatos entre contextos. Falhas usam recuperação existente e não anunciam sucesso sem confirmação local válida.

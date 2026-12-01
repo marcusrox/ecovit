@@ -140,6 +140,7 @@ it("Orçamento ordena subtotais e destinos na tela e no PDF, preservando agrupam
     "Subtotal de impermeabilização · Superfície das lajes",
     "Subtotal de impermeabilização · superfície de paredes",
     "Subtotal de rejunte",
+    "Subtotal de telhados",
     "Subtotal de tijolos",
     "Total dos materiais orçados",
   ];
@@ -159,6 +160,7 @@ it("Orçamento ordena subtotais e destinos na tela e no PDF, preservando agrupam
     const groups = [
       "settlement",
       "slabConcrete",
+      "roofs",
       "openings",
       "steel",
       "grout",
@@ -184,7 +186,7 @@ it("Orçamento ordena subtotais e destinos na tela e no PDF, preservando agrupam
   const targets = [...screen.matchAll(/href="#(budget-[^"]+)"/g)].map(
     (m) => m[1],
   );
-  expect(targets).toHaveLength(10);
+  expect(targets).toHaveLength(11);
   for (const target of targets) expect(screen).toContain(`id="${target}"`);
   expect(printed).not.toContain('href="#budget-');
 });

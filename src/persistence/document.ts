@@ -31,7 +31,11 @@ import {
   validatePriceSources,
 } from "../domain/price-references";
 import { validateSlab } from "../domain/slabs";
-import { validateRoof } from "../domain/roofs";
+import {
+  validateRoof,
+  roofCoverSchema,
+  roofBudgetSchema,
+} from "../domain/roofs";
 import {
   LIMIT,
   bounds,
@@ -541,8 +545,20 @@ const schema = z
             .object({
               id,
               floorId: id,
-              a: point,
-              b: point,
+              a: z
+                .object({
+                  x: z.number().finite().min(-LIMIT).max(LIMIT),
+                  y: z.number().finite().min(-LIMIT).max(LIMIT),
+                })
+                .strict(),
+              b: z
+                .object({
+                  x: z.number().finite().min(-LIMIT).max(LIMIT),
+                  y: z.number().finite().min(-LIMIT).max(LIMIT),
+                })
+                .strict(),
+              mode: z.enum(["plan", "roof"]).optional(),
+              roofId: id.optional(),
               offset: z.number().int().min(-LIMIT).max(LIMIT).optional(),
             })
             .strict(),
@@ -580,6 +596,8 @@ const schema = z
                 ]),
                 height: integer.nonnegative(),
                 pitch: integer.positive(),
+                covering: roofCoverSchema.optional(),
+                budget: roofBudgetSchema.optional(),
                 eaves: z
                   .object({
                     left: integer.nonnegative(),
@@ -1319,6 +1337,20 @@ export function validateProject(
     value.schemaVersion === 40
   )
     value = { ...value, schemaVersion: 41 };
+  if (
+    value &&
+    typeof value === "object" &&
+    "schemaVersion" in value &&
+    value.schemaVersion === 41
+  )
+    value = { ...value, schemaVersion: 42 };
+  if (
+    value &&
+    typeof value === "object" &&
+    "schemaVersion" in value &&
+    value.schemaVersion === 42
+  )
+    value = { ...value, schemaVersion: 43 };
   const parsed = schema.safeParse(value);
   if (!parsed.success)
     throw new Error("Arquivo inválido: estrutura ou conteúdo não suportados.");
@@ -1355,6 +1387,29 @@ export function validateProject(
   )
     throw new Error("Arquivo inválido: concreto de lajes em formato anterior.");
   // Old results are disposable; never weaken validation of the drawing or of current snapshots.
+  if (
+    typeof sourceFormat === "number" &&
+    sourceFormat < 42 &&
+    parsed.data.model.roofs.some(
+      (r) => r.covering !== undefined || r.budget !== undefined,
+    )
+  )
+    throw new Error(
+      "Arquivo inválido: cobertura ou orçamento de telhado em formato anterior.",
+    );
+  if (
+    typeof sourceFormat === "number" &&
+    sourceFormat < 43 &&
+    parsed.data.model.measurements.some(
+      (m) =>
+        m.mode !== undefined ||
+        m.roofId !== undefined ||
+        ![m.a.x, m.a.y, m.b.x, m.b.y].every(Number.isSafeInteger),
+    )
+  )
+    throw new Error(
+      "Arquivo inválido: medidas de telhado em formato anterior.",
+    );
   if (
     typeof sourceFormat === "number" &&
     sourceFormat < 41 &&
@@ -1438,6 +1493,13 @@ export function validateProject(
     take(measurement.id);
     if (!floors.has(measurement.floorId) || !validMeasurement(measurement))
       throw new Error("Medida com geometria ou pavimento inválido.");
+    if (
+      measurement.roofId !== undefined &&
+      !doc.model.roofs?.some(
+        (r) => r.id === measurement.roofId && r.floorId === measurement.floorId,
+      )
+    )
+      throw new Error("Referência de telhado da medida inválida.");
   }
   for (const boundary of doc.model.roomBoundaries) {
     take(boundary.id);
@@ -1583,6 +1645,11 @@ export function importedCopy(doc: Project): Project {
     ...doc,
     model: {
       ...doc.model,
+      measurements: doc.model.measurements.map((m) => ({
+        ...m,
+        a: { ...m.a },
+        b: { ...m.b },
+      })),
       floors: doc.model.floors.map((floor) => ({ ...floor })),
       roofs: (doc.model.roofs ?? []).map((roof) => structuredClone(roof)),
       texts: doc.model.texts.map((t) => ({ ...t })),

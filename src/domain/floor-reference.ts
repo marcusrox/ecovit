@@ -1,3 +1,4 @@
+import { isPlanMeasurement } from "./measurements";
 import { bounds, type EditableProject, type Project } from "./project";
 import { openingBox } from "./openings";
 import { openingSymbolStrokes } from "./opening-symbol";
@@ -50,7 +51,7 @@ export function floorPlanBounds(
     }
   }
   for (const m of doc.model.measurements.filter(
-    (m) => m.floorId === measureFloorId,
+    (m) => isPlanMeasurement(m) && m.floorId === measureFloorId,
   )) {
     const line = measurementGeometry(m);
     const xs = [m.a.x, m.b.x, line.a.x, line.b.x];

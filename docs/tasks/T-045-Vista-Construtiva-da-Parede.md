@@ -8,7 +8,7 @@
 
 **Data de execução** — 2026-11-28
 
-**Aceite manual** — Pendente
+**Aceite manual** — Confirmado pelo solicitante em 2026-12-01
 
 ## Alteração e limites
 
@@ -276,3 +276,7 @@ Build local após a correção aprovado, incluindo tipos de frontend/API e empac
 ### Aceite manual da funcionalidade e ajustes
 
 Pendente de manifestação do solicitante. Exemplo sugerido: em Fiada, selecionar uma parede com janela, canaletas, grautes e encontro em T com grampos; abrir a vista, localizar cada elemento por altura, consultar uma fiada em planta e reabrir a mesma parede. A aprovação do planejamento e a autorização de implementação não foram registradas como aceite manual.
+
+### Confirmação de aceite manual — 2026-12-01
+
+Solicitante confirmou expressamente o aceite das tasks T-041, T-045, T-046 e T-047 nesta data. Aceite manual registrado para a entrega atual, incluindo os ajustes documentados acima. As menções anteriores a aceite pendente preservam a situação histórica de cada etapa; o estado vigente é o do cabeçalho. Evidências e datas de execução técnica preservadas.

@@ -55,6 +55,8 @@ export type ReferenceImage = {
   visible: boolean;
 };
 export type Measurement = {
+  mode?: "plan" | "roof";
+  roofId?: string;
   id: string;
   floorId: string;
   a: Point;

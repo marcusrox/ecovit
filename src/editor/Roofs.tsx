@@ -1,5 +1,6 @@
 import { createPortal } from "react-dom";
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -17,6 +18,8 @@ import {
   resizeRoofCorner,
   setRoof,
   snapRoofPoint,
+  roofCoverTypes,
+  roofCoverLabels,
   validateRoof,
   type Roof,
   type RoofSide,
@@ -38,6 +41,8 @@ import {
   labelSpacing,
 } from "./label-font";
 import { useProjectCamera } from "./useProjectCamera";
+import { useRoofMeasurements } from "./RoofMeasurements";
+import { measurementGeometry } from "../domain/measurements";
 
 function roofDrawing(r: Roof) {
   const faces = roofFaces(r);
@@ -76,6 +81,9 @@ type Form = {
   height: string;
   pitch: string;
   eaves: Record<RoofSide, string>;
+  coverType: NonNullable<Roof["covering"]>["type"] | "";
+  description: string;
+  initialBudget?: Roof["budget"];
 };
 function previewDimension(text: string) {
   try {
@@ -95,6 +103,8 @@ const formOf = (r: Roof): Form => ({
   depth: display(r.depth),
   height: display(r.height),
   pitch: display(r.pitch),
+  coverType: r.covering?.type ?? "",
+  description: r.covering?.description ?? "",
   eaves: Object.fromEntries(
     roofSides.map((s) => [s, display(r.eaves[s])]),
   ) as Form["eaves"],
@@ -127,6 +137,8 @@ function parseForm(f: Form, floorId: string, level: number) {
   if (!f.orientation) errors.orientation = "Escolha a orientação.";
   if (!f.name.trim() || f.name.trim().length > 100)
     errors.name = "Informe um nome com até 100 caracteres.";
+  if (f.description.trim().length > 160)
+    errors.description = "Informe uma descrição com até 160 caracteres.";
   const roof = {
     id: f.id,
     floorId,
@@ -140,6 +152,17 @@ function parseForm(f: Form, floorId: string, level: number) {
     height,
     pitch,
     eaves,
+    ...(f.coverType || f.description.trim()
+      ? {
+          covering: {
+            ...(f.coverType ? { type: f.coverType } : {}),
+            ...(f.description.trim()
+              ? { description: f.description.trim() }
+              : {}),
+          },
+        }
+      : {}),
+    ...(f.initialBudget ? { budget: f.initialBudget } : {}),
   } as Roof;
   if (!Object.keys(errors).length) {
     try {
@@ -261,6 +284,7 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
   const [creating, setCreating] = useState(false),
     [first, setFirst] = useState<Point | null>(null),
     [cursor, setCursor] = useState<Point | null>(null);
+  const [measuring, setMeasuring] = useState(false);
   const [panning, setPanning] = useState(false);
   const {
     camera,
@@ -293,11 +317,23 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
     !!form &&
     (!original || JSON.stringify(form) !== JSON.stringify(formOf(original)));
   const parsed = form ? parseForm(form, floor.id, floor.level) : null;
+  if (parsed?.roof && original?.budget) parsed.roof.budget = original.budget;
   const blocked = s.busy || s.readonly || sending;
+  const measures = useRoofMeasurements(
+    doc,
+    floor.id,
+    active,
+    measuring,
+    camera.scale,
+    (id) => select(id),
+  );
+  const { reset: resetMeasures, cancel: cancelMeasures } = measures;
   const busyDraft = active && dirty;
   usePendingEditorEdit(busyDraft);
 
-  function clear() {
+  const clear = useCallback(() => {
+    resetMeasures();
+    setMeasuring(false);
     setForm(null);
     setSelected(null);
     setFirst(null);
@@ -306,8 +342,10 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
     setMessage("");
     gesture.current = null;
     setPanning(false);
-  }
+  }, [resetMeasures]);
   function select(id: string | null) {
+    measures.reset();
+    setMeasuring(false);
     setSelected(id);
     const r = roofs.find((r) => r.id === id);
     setForm(r ? formOf(r) : null);
@@ -335,7 +373,11 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
     if (!result.roof) return false;
     setSending(true);
     try {
-      const next = setRoof(st.doc, result.roof);
+      const latestRoof = st.doc.model.roofs?.find((r) => r.id === f.id);
+      const next = setRoof(st.doc, {
+        ...result.roof,
+        budget: latestRoof?.budget ?? result.roof.budget,
+      });
       await st.commit(next, "roof");
       if (waitForSave && useStore.getState().saving)
         await new Promise<void>((resolve) => {
@@ -397,6 +439,7 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
     () =>
       registerRoofTransition((action) => {
         if (!current.current.active) return false;
+        cancelMeasures();
         const pendingGesture = gesture.current;
         gesture.current = null;
         setPanning(false);
@@ -417,7 +460,7 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
         }
         return false;
       }),
-    [],
+    [cancelMeasures],
   );
   useEffect(() => {
     if (continuation || choices.length) dialog.current?.showModal();
@@ -425,7 +468,11 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
   }, [continuation, choices.length]);
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (!current.current.active || document.querySelector("dialog[open]"))
+      if (
+        e.defaultPrevented ||
+        !current.current.active ||
+        document.querySelector("dialog[open]")
+      )
         return;
       if (e.key === "Escape") {
         e.preventDefault();
@@ -484,7 +531,31 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
       gesture.current = null;
       setPanning(false);
     }
-  }, [floor.id, active, original, dirty, form]);
+  }, [floor.id, active, original, dirty, form, clear]);
+
+  const located = useRef<string | null>(null);
+  const focused = useRef<string | null>(null);
+  const coverTypeInput = useRef<HTMLSelectElement>(null);
+  useEffect(() => {
+    const target = s.roofTarget;
+    if (!active || !target || located.current === target.requestId) return;
+    if (!roofs.some((r) => r.id === target.id)) return;
+    located.current = target.requestId;
+    select(target.id);
+  });
+  useEffect(() => {
+    if (
+      active &&
+      form?.id === s.roofTarget?.id &&
+      located.current === s.roofTarget?.requestId &&
+      focused.current !== s.roofTarget?.requestId
+    ) {
+      focused.current = s.roofTarget!.requestId;
+      const input = coverTypeInput.current;
+      if (input?.disabled) input.parentElement?.focus();
+      else input?.focus();
+    }
+  }, [active, form?.id, s.roofTarget]);
 
   function request(action: () => void) {
     if (!deferRoofTransition(action)) action();
@@ -515,6 +586,20 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
       e.currentTarget.setPointerCapture(e.pointerId);
       return;
     }
+    const raw = point(e);
+    if (!creating) {
+      if (!measuring && dirty && measures.hasHit(raw)) {
+        request(() => {
+          select(null);
+          measures.chooseAt(raw);
+        });
+        return;
+      }
+      if (measures.down(raw, e.altKey)) {
+        if (measures.dragging()) e.currentTarget.setPointerCapture(e.pointerId);
+        return;
+      }
+    }
     const p = snapAt(point(e));
     if (creating && !form) {
       if (blocked) return;
@@ -532,10 +617,12 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
           y: Math.min(p.y, first.y),
           width: display(width),
           depth: display(depth),
-          kind: "",
-          orientation: "",
-          height: "",
-          pitch: "",
+          kind: "gable",
+          orientation: "y",
+          height: display(floor.defaultHeight),
+          pitch: "20",
+          coverType: "",
+          description: "",
           eaves: { left: "0", right: "0", top: "0", bottom: "0" },
         });
         setFirst(null);
@@ -546,6 +633,7 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
     chooseAt(point(e));
   }
   function chooseAt(raw: Point) {
+    if (measures.chooseAt(raw)) return;
     const hits = roofs.filter((r) => {
       const b = roofBounds(r);
       return (
@@ -569,6 +657,10 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
         x: g.x + e.clientX - g.start.x,
         y: g.y + e.clientY - g.start.y,
       }));
+      return;
+    }
+    if (measuring || measures.dragging()) {
+      measures.move(point(e), e.altKey);
       return;
     }
     const raw = point(e),
@@ -599,7 +691,8 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
     kind: "move" | "resize",
     corner?: number,
   ) {
-    if (blocked || dirty || e.button !== 0) return;
+    if (blocked || dirty || measuring || measures.hasSelected || e.button !== 0)
+      return;
     e.preventDefault();
     e.stopPropagation();
     const rect = svg.current!.getBoundingClientRect();
@@ -615,7 +708,19 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
     };
     svg.current!.setPointerCapture(e.pointerId);
   }
-  async function finish() {
+  async function finish(e: ReactPointerEvent<SVGSVGElement>) {
+    if (measures.dragging()) {
+      const box = e.currentTarget.getBoundingClientRect();
+      measures.up(
+        point(e),
+        e.altKey,
+        e.clientX >= box.left &&
+          e.clientX <= box.right &&
+          e.clientY >= box.top &&
+          e.clientY <= box.bottom,
+      );
+      return;
+    }
     const g = gesture.current;
     gesture.current = null;
     setPanning(false);
@@ -665,6 +770,20 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
       : doc.model.walls
           .filter((w) => w.floorId === floor.id)
           .map((w) => bounds(w, doc.project.base.width));
+    for (const m of doc.model.measurements.filter(
+      (m) => m.mode === "roof" && m.floorId === floor.id,
+    )) {
+      const line = measurementGeometry(m),
+        points = [m.a, m.b, line.a, line.b];
+      const x = Math.min(...points.map((p) => p.x)),
+        y = Math.min(...points.map((p) => p.y));
+      list.push({
+        x,
+        y,
+        width: Math.max(...points.map((p) => p.x)) - x,
+        height: Math.max(...points.map((p) => p.y)) - y,
+      });
+    }
     if (!list.length) {
       setCamera({ x: 120, y: 100, scale: 0.012 });
       return;
@@ -692,7 +811,7 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
   const roofDrawings = visible.map(roofDrawing);
   const errors = parsed?.errors ?? {};
   function field(
-    key: "name" | "width" | "depth" | "height" | "pitch",
+    key: "name" | "width" | "depth" | "height" | "pitch" | "description",
     label: string,
   ) {
     return (
@@ -701,7 +820,9 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
         <input
           aria-label={label}
           value={form![key]}
-          inputMode={key === "name" ? "text" : "decimal"}
+          inputMode={
+            key === "name" || key === "description" ? "text" : "decimal"
+          }
           disabled={blocked}
           aria-invalid={!!errors[key]}
           aria-describedby={errors[key] ? `roof-${key}-error` : undefined}
@@ -730,7 +851,7 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
             aria-label="Ferramentas de telhado"
           >
             <button
-              className={`${ui.iconText} ${ui.toolButton} ${!creating ? ui.active : ""}`}
+              className={`${ui.iconText} ${ui.toolButton} ${!creating && !measuring ? ui.active : ""}`}
               aria-label="Selecionar"
               title="Selecionar"
               data-tooltip="Selecionar"
@@ -739,7 +860,7 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
                   clear();
                 })
               }
-              aria-pressed={!creating}
+              aria-pressed={!creating && !measuring}
             >
               <Icon name="select" />
               <span className={ui.toolButtonLabel}>Selecionar</span>
@@ -756,6 +877,24 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
               <Icon name="roof" />
               <span className={ui.toolButtonLabel}>Criar telhado</span>
             </button>
+            <button
+              className={`${ui.iconText} ${ui.toolButton} ${measuring ? ui.active : ""}`}
+              aria-label="Medida"
+              title="Medida"
+              data-tooltip="Medida"
+              disabled={blocked}
+              aria-pressed={measuring}
+              onClick={() =>
+                request(() => {
+                  setCreating(false);
+                  setMeasuring(true);
+                  measures.enter(selected ?? undefined);
+                })
+              }
+            >
+              <Icon name="measure" />
+              <span className={ui.toolButtonLabel}>Medida</span>
+            </button>
             <label>
               <input
                 type="checkbox"
@@ -767,7 +906,7 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
           </div>,
           toolbar,
         )}
-      <div className={styles.canvasArea} ref={host}>
+      <div className={styles.canvasArea} ref={host} data-roof-canvas-area>
         <svg
           ref={svg}
           className={styles.canvas}
@@ -778,8 +917,9 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
           onContextMenu={(e) => e.preventDefault()}
           onPointerDown={begin}
           onPointerMove={move}
-          onPointerUp={() => void finish()}
+          onPointerUp={(e) => void finish(e)}
           onPointerCancel={() => {
+            measures.cancel();
             const g = gesture.current;
             if (g && g.kind !== "pan") setForm(g.draftBefore);
             gesture.current = null;
@@ -874,7 +1014,13 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
           {roofDrawings.map(({ roof: r, faces, arrows }) => {
             const selectedHere = form?.id === r.id;
             return (
-              <g key={r.id} data-roof-id={r.id}>
+              <g
+                key={r.id}
+                data-roof-id={r.id}
+                pointerEvents={
+                  measuring || measures.hasSelected ? "none" : undefined
+                }
+              >
                 {faces.map((f) => (
                   <polygon
                     key={f.side}
@@ -1061,16 +1207,18 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
               </text>
             </g>
           )}
+          {measures.layer}
         </svg>
         <div className={`${ui.canvasBottom} ${styles.bottom}`}>
           <p className={styles.hint} role="status">
             {[
               viewError,
+              measures.hint,
               creating && !form
                 ? first
                   ? "Marque o canto oposto da base."
                   : "Marque o primeiro canto da base."
-                : snapped
+                : snapped && !measuring
                   ? "Encaixe na parede"
                   : "",
             ]
@@ -1112,6 +1260,8 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
         >
           Propriedades <Icon name="left" />
         </button>
+      ) : measuring || measures.hasSelected ? (
+        measures.panel
       ) : (
         <aside
           className={`${ui.properties} ${styles.panel}`}
@@ -1174,6 +1324,29 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
                   Canto de referência marcado no desenho: {display(form.x)},{" "}
                   {display(form.y)} cm.
                 </small>
+              </section>
+              <section className={ui.propertyGroup} aria-label="Cobertura">
+                <h3>Cobertura</h3>
+                <label className={ui.field} tabIndex={-1}>
+                  Tipo de cobertura
+                  <select
+                    ref={coverTypeInput}
+                    aria-label="Tipo de cobertura"
+                    value={form.coverType}
+                    disabled={blocked}
+                    onChange={(e) =>
+                      update({ coverType: e.target.value as Form["coverType"] })
+                    }
+                  >
+                    <option value="">Não informado</option>
+                    {roofCoverTypes.map((type) => (
+                      <option key={type} value={type}>
+                        {roofCoverLabels[type]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {field("description", "Modelo/descrição da cobertura")}
               </section>
               <section
                 className={ui.propertyGroup}
@@ -1364,7 +1537,12 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
                         disabled={blocked || !parsed?.roof}
                         onClick={() => {
                           if (parsed?.roof)
-                            setForm(formOf(rotateRoof(parsed.roof)));
+                            setForm({
+                              ...formOf(rotateRoof(parsed.roof)),
+                              ...(form.initialBudget
+                                ? { initialBudget: form.initialBudget }
+                                : {}),
+                            });
                         }}
                       >
                         <Icon name="rotate" />
@@ -1378,13 +1556,20 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
                         onClick={() =>
                           request(() => {
                             setSelected(null);
-                            setForm(
-                              formOf({
+                            setForm({
+                              ...formOf({
                                 ...structuredClone(original),
                                 id: crypto.randomUUID(),
                                 name: `${original.name.slice(0, 90)} (cópia)`,
                               }),
-                            );
+                              ...(original.budget
+                                ? {
+                                    initialBudget: structuredClone(
+                                      original.budget,
+                                    ),
+                                  }
+                                : {}),
+                            });
                             setCreating(true);
                           })
                         }
@@ -1492,6 +1677,7 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
           </details>
         </aside>
       )}
+      {measures.menu}
       <dialog
         ref={dialog}
         className={styles.dialog}

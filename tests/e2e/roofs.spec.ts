@@ -860,31 +860,28 @@ test("T-046 gestos, duplicação, exclusão, câmera e troca de pavimento @fluxo
   );
   await page.screenshot({ path: ".tools/t046/editor-900.png" });
 });
-test("T-046 criação explícita, confirmação conjunta, perfil e arquivo remoto @fluxo", async ({
+test("T-046 criação com padrões, confirmação conjunta, perfil e arquivo remoto @fluxo", async ({
   page,
 }) => {
   await load(page);
   const before = await snapshot(page);
   await draw(page);
   await expect(page.getByLabel("Tipo de telhado", { exact: true })).toHaveValue(
-    "",
+    "gable",
   );
   await expect(
     page.getByLabel("Altura de referência (cm)", { exact: true }),
-  ).toHaveValue("");
+  ).toHaveValue(String(before.doc.model.floors[0].defaultHeight / 100));
+  await expect(
+    page.getByLabel("Inclinação (%)", { exact: true }),
+  ).toHaveValue("20");
+  await expect(
+    page.getByLabel("Direção da cumeeira", { exact: true }),
+  ).toHaveValue("y");
   await page
     .getByLabel("Comprimento da base (cm)", { exact: true })
     .fill("400");
   await page.getByLabel("Largura da base (cm)", { exact: true }).fill("300");
-  await page
-    .getByLabel("Tipo de telhado", { exact: true })
-    .selectOption("gable");
-  await expect(
-    page.getByLabel("Direção da cumeeira", { exact: true }),
-  ).toHaveValue("");
-  await page
-    .getByLabel("Direção da cumeeira", { exact: true })
-    .selectOption("y");
   await page
     .getByLabel("Altura de referência (cm)", { exact: true })
     .fill("300");

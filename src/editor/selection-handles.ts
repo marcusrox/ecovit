@@ -1,3 +1,4 @@
+import { isPlanMeasurement } from "../domain/measurements";
 import type { LocalProject, Point } from "../domain/project";
 import { openingBox } from "../domain/openings";
 import { elementCorners, elementSideHandle } from "../domain/image-elements";
@@ -58,7 +59,7 @@ export function selectionHandles(
     }));
   }
   const line =
-    doc.model.measurements.find((m) => m.id === id) ??
+    doc.model.measurements.filter(isPlanMeasurement).find((m) => m.id === id) ??
     doc.model.roomBoundaries.find((m) => m.id === id);
   if (line)
     return [line.a, line.b].map((point) => ({

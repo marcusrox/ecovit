@@ -1,5 +1,13 @@
 # Orçamento e quantitativos
 
+## Cobertura e estrutura dos telhados — T-048
+
+Cada telhado tem identificação de cobertura opcional e dois preços próprios e independentes em centavos/m². O grupo Telhados usa a área inclinada com beirais da intenção confirmada, sem depender da composição da alvenaria. Fórmula e cálculo dos centavos sem aproximar a raiz pertencem ao Caderno Técnico. Não aplica perdas nem desconta sobreposição de entidades independentes. Áreas/custos são projeções, nunca persistidos.
+
+Preço vazio é ausência; zero é válido. Ausência/rascunho inválido/limite de uma parcela conserva área e custos independentes, mas impede subtotal completo e total geral completo. Soma de parcelas conhecidas é rotulada parcial; nenhuma parcela conhecida não representa custo zero. Tipo de cobertura ausente gera pendência de identificação sem invalidar custo financeiro conhecido; descrição vazia é válida. Custos de cada parcela arredondam a centavos e os subtotais somam essas parcelas com limite inteiro seguro. Sem telhados, subtotal zero e nenhuma pendência fictícia.
+
+Preços confirmam por Enter/blur como os demais campos financeiros. Prévia válida não escreve; inválida não apresenta custo antigo como atual e impede exportação. Durante processamento que altera dados, não mostrar derivados anteriores como atuais; salvamento exclusivo de preços conserva consulta. Não consulta preços administrativos. Tela e PDF compartilham a projeção e o grupo de todos os telhados; filtros não mudam total global. As duas parcelas entram uma vez no total dos materiais orçados, como estimativa por área, sem inferir peças, mão de obra ou serviços. Pendências levam ao preço no Orçamento ou à cobertura no editor, conforme Editor e interação.
+
 ## Concreto das lajes — T-044
 
 Cada laje tem consumo em milésimos de L/m², perdas em centésimos de %, classe FCK 30/40/50 e preço em centavos/m³ independentes. Área líquida CT-13 × consumo ÷ 1000 produz volume base; aplicar (1 + perdas/100) uma vez para o estimado. Tipo, altura e capa não definem consumo; este deve contemplar todo o concreto aplicado na obra, inclusive capa/nervuras quando aplicável, sem incluir automaticamente painéis alveolares adquiridos. Não há recomendação resistente.

@@ -8,7 +8,7 @@
 
 **Data de execução** — 2026-11-30
 
-**Aceite manual** — Pendente
+**Aceite manual** — Confirmado pelo solicitante em 2026-12-01
 
 ## Alteração e limites
 
@@ -53,10 +53,10 @@ Durante o desenho, apresentar retângulo e medidas em prévia. Após delimitar a
 |---|---|
 | Identificação | Nome inicial como Telhado 1, editável, com identidade própria independente do nome. |
 | Base | Retângulo de comprimento e largura positivos, alinhado aos eixos; dimensões editáveis numericamente. |
-| Tipo | Escolha explícita entre uma, duas ou quatro águas, sem tipo pré-selecionado na criação. |
-| Altura de referência | Distância vertical em relação à cota do pavimento proprietário, na linha de referência da base antes dos beirais. Informada pelo usuário. |
-| Inclinação | Informada em porcentagem; uniforme nas águas do mesmo telhado, sem valor presumido por telha ou material. |
-| Orientação | Escolha explícita aplicável ao tipo: em uma água, clicar no lado baixo destacado na planta; em duas águas, escolher uma das duas direções de cumeeira; em quatro águas, orientação calculada pela base, sem escolha manual adicional. |
+| Tipo | Escolha entre uma, duas ou quatro águas; criação inicia em duas águas, editável antes da confirmação. |
+| Altura de referência | Distância vertical em relação à cota do pavimento proprietário, na linha de referência da base antes dos beirais. Inicia com a altura padrão das paredes do pavimento ativo, editável pelo usuário e sem vínculo posterior com o padrão. |
+| Inclinação | Informada em porcentagem; inicia em 20%, editável e uniforme nas águas do mesmo telhado, sem recomendação por telha ou material. |
+| Orientação | Escolha explícita aplicável ao tipo: em uma água, clicar no lado baixo destacado na planta; em duas águas, escolher uma das duas direções de cumeeira, inicialmente vertical na criação; em quatro águas, orientação calculada pela base, sem escolha manual adicional. |
 | Beirais | Quatro valores independentes medidos horizontalmente em planta, não negativos, inclusive zero. Oferecer ação explícita para aplicar um valor aos quatro lados. |
 
 O telhado pertence ao mesmo pavimento das paredes que o usuário pretende cobrir, sem exigir um pavimento exclusivo de cobertura. Não inferir a altura de referência a partir do topo das paredes: elas podem ter alturas diferentes. Alterar o telhado não modifica paredes ou lajes, e alterar essas referências não redimensiona o telhado automaticamente.
@@ -155,7 +155,7 @@ As cinco decisões funcionais identificadas na revisão foram resolvidas pelo so
 - [x] **A01** — Modo Telhado aparece junto a Planta e Fiada, conserva o pavimento ativo e compartilha centro/zoom com Planta e Fiada, sem modificar o projeto ao alternar nem exigir mudança da relação atual entre Planta e Fiada.
 - [x] **A02** — Paredes e laje são referências atenuadas e ocultáveis, sem edição no modo Telhado; encaixes ajudam a posicionar a base sem exigir essas referências ou vinculá-las ao telhado. Encaixe de parede tem prioridade visualmente indicada sobre a malha, e entrada numérica exata prevalece sem ajuste silencioso.
 - [x] **A03** — Criação por dois cantos apresenta prévia e medidas, permite configuração e confirmação, e cancelamento não deixa entidade ou operação persistida.
-- [x] **A04** — Telhados de uma, duas e quatro águas respeitam base retangular alinhada aos eixos, orientação e inclinação uniforme acordadas, incluindo a configuração quadrada de quatro águas. Criação exige escolha do tipo sem pré-seleção e orientação explícita para uma/duas águas; troca para esses tipos exige nova escolha de orientação. Quatro águas tem orientação calculada pela base.
+- [x] **A04** — Telhados de uma, duas e quatro águas respeitam base retangular alinhada aos eixos, orientação e inclinação uniforme acordadas, incluindo a configuração quadrada de quatro águas. Criação inicia em duas águas, cumeeira vertical, altura padrão das paredes do pavimento e inclinação de 20%, editáveis antes de confirmar; troca para uma/duas águas exige nova escolha de orientação. Quatro águas tem orientação calculada pela base.
 - [x] **A05** — Altura é relativa à cota do pavimento na referência definida para o tipo, sem presumir topo de paredes ou exigir novo pavimento; alturas derivadas são coerentes com a inclinação e acompanham mudanças da cota do pavimento mantendo a forma e a altura relativa.
 - [x] **A06** — Quatro beirais independentes iniciam em zero, têm associação visual com suas bordas e ação de aplicação aos quatro lados; planta distingue base e cobertura. Alteração de beiral estende as superfícies sem deslocar cumeeira ou mudar inclinação/altura de referência. Em quatro águas, encontros seguem as interseções das superfícies prolongadas até o contorno, inclusive com zero em um lado e extensões adjacentes diferentes, sem fechamento vertical compensatório.
 - [x] **A07** — Planta e perfil lateral sem corte nas direções X/Y mostram a mesma configuração atual, incluindo beirais e alturas. Inverter observação permite consultar os quatro lados, atualizando sentido e projeção sem alterar o telhado ou criar histórico. Perfil usa escalas iguais nos dois eixos, direção/unidades identificadas, linha da base tracejada e encontros visíveis sem duplicação; diferenças de altura nas bordas aparecem na projeção correspondente. Campos inválidos impedem confirmação sem substituir os dados confirmados.
@@ -271,3 +271,15 @@ Enquadrar passou a incluir a extensão dos nomes, medida pela mesma referência 
 Pedido adicional implementado: grade com o fundo, cores, eixos e espaçamento adaptativo de Planta/Fiada; quatro controles transferidos para a barra superior; Propriedades com largura e recolhimento compartilhados e grupos de identificação/base, geometria, beirais e perfil. Campos longos usam uma coluna, ações de confirmação e exclusão seguem os estilos centrais; seleção/rascunho permanecem no componente quando o painel é recolhido. Seleção/criação seguem a apresentação compacta por ícone e dica em largura reduzida.
 
 Conferência direcionada no Chrome motivada pela transferência dos controles e redução da largura do painel: cenário aprovado em 7,1 s (18,5 s com preparo), com ferramentas fora do canvas, grade adaptativa, seleção preservada ao recolher/reabrir e trocar modo, mesma largura de Planta, integridade de documento/histórico e ausência de sobreposição dos controles ou transbordamento do painel em 900×680. A inspeção da primeira captura menor revelou textos sobrepostos nos botões compactos; corrigido com os rótulos/ícones compartilhados e revalidado. Tipos e lint aprovados. Logs e capturas em `.tools/roof-camera/layout-*`. O sandbox bloqueou inicialmente a conexão ao banco isolado; execução autorizada fora do sandbox resolveu o bloqueio, sem mudar ambiente ou limites. Aceite manual permanece pendente.
+
+### Confirmação de aceite manual — 2026-12-01
+
+Solicitante confirmou expressamente o aceite das tasks T-041, T-045, T-046 e T-047 nesta data. Aceite manual registrado para a entrega atual, incluindo os ajustes documentados acima. As menções anteriores a aceite pendente preservam a situação histórica de cada etapa; o estado vigente é o do cabeçalho. Evidências e datas de execução técnica preservadas.
+
+### Padrões de criação — 2026-12-01
+
+Por solicitação posterior ao aceite acima, a criação por dois cantos passa a iniciar em duas águas, cumeeira vertical (Y), altura de referência copiada de defaultHeight do pavimento ativo e inclinação de 20%. Todos os campos continuam editáveis antes da confirmação; a cópia inicial não acompanha mudanças posteriores do padrão das paredes. Esta decisão substitui a ausência de valores iniciais descrita nos registros históricos, preservando os IDs A03–A05 e o aceite anterior.
+
+Conferência proporcional por inspeção do preenchimento inicial, conversão de unidades e uso do pavimento ativo, sem alteração dos algoritmos geométricos. Cenário existente de criação atualizado para conferir os quatro padrões e conservar a edição posterior; não executado nesta entrega. Confirmação manual deste ajuste permanece pendente.
+
+Lint aprovado (saída 0); diff conferido sem erros. Logs locais ignorados pelo Git em .tools/roof-defaults/lint.log e .tools/roof-defaults/diff.log.

@@ -1,3 +1,4 @@
+import { isPlanMeasurement } from "../domain/measurements";
 import { usePendingEditorEdit } from "./pending-edit";
 import Konva from "konva";
 import {
@@ -751,7 +752,7 @@ export function useImageElements(
       return false;
     // Give technical measurement lines their existing selection priority.
     if (
-      doc.model.measurements.some((m) => {
+      doc.model.measurements.filter(isPlanMeasurement).some((m) => {
         const vx = m.b.x - m.a.x,
           vy = m.b.y - m.a.y,
           t = Math.max(

@@ -8,7 +8,7 @@
 
 **Data de execução** — 2026-11-27
 
-**Aceite manual** — Pendente
+**Aceite manual** — Confirmado pelo solicitante em 2026-12-01
 
 ## Alteração e limites
 
@@ -136,3 +136,7 @@ Validação proporcional à mudança de navegação e contexto:
 Solicitado zoom de 100% ao chegar à planta. O destino de esquadria passa a informar escala explícita de 0,012 (100% na convenção da câmera), mantendo o centro da esquadria, em vez de enquadrar sua caixa com ampliação automática até 500%. Outros destinos conservam o enquadramento existente. Interface e Iconografia atualizada; sem mudança de documento, histórico ou formato.
 
 Cenário dirigido de Chrome aprovado, incluindo indicação visível de **100%**, seleção, pavimento e integridade: 5,8 s (rodada: 13,2 s; comando: 14,21 s), log `.tools/logs/t041-locate-zoom-browser.log`. Tipos e lint dos arquivos afetados aprovados em 12,71 s e 1,96 s, logs `.tools/logs/t041-locate-zoom-types.log` e `.tools/logs/t041-locate-zoom-lint.log`. Revalidado somente o fluxo afetado; demais evidências da ampliação preservadas. Aceite manual pendente; sem commit, push ou publicação.
+
+### Confirmação de aceite manual — 2026-12-01
+
+Solicitante confirmou expressamente o aceite das tasks T-041, T-045, T-046 e T-047 nesta data. Aceite manual registrado para a entrega atual, incluindo os ajustes documentados acima. As menções anteriores a aceite pendente preservam a situação histórica de cada etapa; o estado vigente é o do cabeçalho. Evidências e datas de execução técnica preservadas.

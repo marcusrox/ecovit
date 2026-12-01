@@ -1,5 +1,17 @@
 # Persistência e compatibilidade
 
+## Medidas de telhado — formato 43
+
+Formato 43 acrescenta model.measurements[].mode opcional plan/roof e roofId opcional. Ausência de mode mantém a medida como Planta. Planta conserva pontos inteiros de 0,1 mm e rejeita roofId; Telhado aceita a/b com valores finitos, limitados e inteiros seguros em dobro (meia unidade), com afastamento inteiro de 0,1 mm. Comprimentos derivados não são persistidos. Leitor compartilhado cliente/API valida unicidade de IDs, origem, precisão, pavimento e referência informada existente no mesmo pavimento. RoofId ausente é estado órfão legítimo; ID inválido não é apagado silenciosamente. Formatos 9–42 são normalizados sem converter medidas ou presumir vínculos; campos mode/roofId e precisão nova em envelopes anteriores a 43 são recusados.
+
+Histórico, arquivo nativo e transporte preservam os campos; cópias e mesclagem por pavimento conservam independência. Duplicar pavimento usa mapa de novos IDs de telhado ao copiar referências das medidas. Excluir telhado limpa seus vínculos na mesma operação; excluir pavimento remove suas medidas. Sem migração SQL, mudança do envelope remoto ou da convenção do motor.
+
+## Cobertura e orçamento dos telhados — formato 42
+
+Formato 42 acrescenta model.roofs[].covering e budget opcionais/estritos. covering aceita type em ceramic/sandwich/fiber-cement/metal/other e description opcional com trim e até 160 caracteres. budget aceita coverPrice/structurePrice opcionais em centavos/m², inteiros seguros não negativos. Vazio não materializa preço zero. Validação compartilhada cliente/API preserva os limites e rejeita campos desconhecidos. Leitor normaliza 9–41 sem identificação/preços presumidos e recusa covering/budget em envelopes anteriores a 42. Não persistir área/custos derivados.
+
+Arquivo, transporte, cópia de projeto/pavimento e histórico conservam os dados por valor. Envelope remoto 1 e composição nominal-v14 permanecem; sem migração SQL ou novas referências administrativas. Leitores anteriores recusam formato 42 pelo mecanismo de versões futuras existente.
+
 ## Telhados e formato 41 — T-046
 
 Formato atual 41 inclui model.roofs com validação estrita compartilhada cliente/API e campos definidos em Elementos construtivos. Leitura de 9–40 migra sem telhados presumidos; telhados não vazios em envelopes anteriores a 41 são recusados. IDs participam da unicidade global; floorId deve existir. Validar limites da base expandida, produtos aritméticos e alturas globais derivadas; coordenadas de telhado admitem meia unidade interna para giro exato. Limite de 10.000 registros acompanha o limite de coleções de intenção, sem recomendação construtiva. Salvar somente parâmetros, sem faces/perfis/câmeras derivados. Arquivo, hidratação/transporte, cópia de projeto e histórico preservam a intenção; cópia de pavimento cria novos IDs e cópias profundas dos beirais. Remover pavimento remove seus telhados. Modelo legado sem coleção equivale a coleção vazia.

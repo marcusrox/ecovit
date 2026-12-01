@@ -1,3 +1,4 @@
+import { isPlanMeasurement } from "../domain/measurements";
 import type Konva from "konva";
 import {
   Fragment as ReactFragment,
@@ -1647,7 +1648,7 @@ export function Canvas({
       {slabs.controls}
       {!walls.length &&
         !doc.model.slabs.length &&
-        !doc.model.measurements.length &&
+        !doc.model.measurements.some(isPlanMeasurement) &&
         !doc.model.roomBoundaries.length &&
         !doc.model.roomLabels.length &&
         !doc.model.texts.length &&

@@ -16,6 +16,7 @@ export const roundedPoint = (p: Point): Point => ({
   x: Math.round(p.x),
   y: Math.round(p.y),
 });
+export const isPlanMeasurement = (m: Measurement) => m.mode !== "roof";
 // Signed perpendicular distance in project units; endpoints always remain the
 // measured anchors. Derived drawing points need not lie on the integer grid.
 export function measurementGeometry(
@@ -40,8 +41,12 @@ export function validMeasurement(m: Measurement) {
   const line = measurementGeometry(m);
   return (
     [m.a.x, m.a.y, m.b.x, m.b.y].every(
-      (n) => Number.isSafeInteger(n) && Math.abs(n) <= LIMIT,
+      (n) =>
+        Number.isSafeInteger(n * (m.mode === "roof" ? 2 : 1)) &&
+        Math.abs(n) <= LIMIT,
     ) &&
+    (m.mode === undefined || m.mode === "plan" || m.mode === "roof") &&
+    (m.mode === "roof" || m.roofId === undefined) &&
     measurementLength(m) > 0 &&
     Number.isSafeInteger(m.offset ?? 0) &&
     Math.abs(m.offset ?? 0) <= LIMIT &&
@@ -123,7 +128,9 @@ export function measurementTargets(
       s.openings.forEach((o) => ring(o.contour));
     });
   doc.model.measurements
-    .filter((m) => m.floorId === floorId && m.id !== exclude)
+    .filter(
+      (m) => isPlanMeasurement(m) && m.floorId === floorId && m.id !== exclude,
+    )
     .forEach((m) => vertices.push(m.a, m.b));
   return { vertices, segments };
 }
@@ -133,8 +140,13 @@ export function attractMeasurement(
   targets: MeasurementTargets,
   scale: number,
   disabled = false,
+  precision = 1,
 ) {
-  const free = roundedPoint(p);
+  const round = (p: Point) => ({
+    x: Math.round(p.x / precision) * precision,
+    y: Math.round(p.y / precision) * precision,
+  });
+  const free = round(p);
   if (disabled) return { point: free, snapped: false };
   const closest = (points: Point[]) =>
     points
@@ -144,5 +156,5 @@ export function attractMeasurement(
   const q =
     closest(targets.vertices) ??
     closest(targets.segments.map(([a, b]) => projection(p, a, b)));
-  return { point: q ? roundedPoint(q) : free, snapped: !!q };
+  return { point: q ? round(q) : free, snapped: !!q };
 }

@@ -155,12 +155,14 @@ type Inspection = {
   } | null;
   pendingOpening: Opening | null;
   roomNameRequest: string | null;
+  roofTarget: { id: string; requestId: string } | null;
   channelBand: string | null;
   groutMode: boolean;
   groutCell: { x: number; y: number; wallIds: string[] } | null;
   diagnosticWalls: string[];
 };
 const inspection: Inspection = {
+  roofTarget: null,
   textDraft: null,
   terrainDraft: null,
   terrainEditing: false,

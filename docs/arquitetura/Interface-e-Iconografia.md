@@ -1,5 +1,13 @@
 # Interface e iconografia
 
+## Medidas no modo Telhado — T-049
+
+Ferramenta reutiliza Icon/measure→Ruler, botão compacto e dicas da barra Telhado. Propriedades de medida exibem Horizontal, Cobertura e referência identificada, seleção acessível e exclusão, com recolhimento compartilhado. Seletor de referência permite confirmar por clique/Enter e cancelar navegação por Escape. Cota SVG preserva linha afastada, auxiliares, marcas e alças e a regra tipográfica proporcional; os dois valores são distinguíveis mesmo quando iguais, e a indisponibilidade de Cobertura tem motivo textual. Reusar labels.measure sem compartilhar entidades com Planta. Prévia e alvo de atração permanecem visíveis durante gesto, sem captura de teclado em formulários/diálogos. Nenhum ícone novo ou biblioteca adicional.
+
+## Cobertura e orçamento dos telhados — T-048
+
+Reusar grupo de propriedades, seletor e campo textual com rótulos/erros acessíveis para identificação da cobertura. Sem campos financeiros no painel do telhado. No Orçamento, grupo Telhados inclui identificação por nome/pavimento/posição, tipo e descrição e tabela de duas parcelas (cobertura/estrutura), com área inclinada com beirais, preço por m² e custo. Contêiner de tabela mantém rolagem horizontal acessível quando necessário. Subtotal completo é distinto de soma conhecida parcial e de valores indisponíveis. Tipo não informado permanece explícito; descrição vazia não é pendência. Reusar ações de localização e índice de subtotais, sem novos ícones. PDF usa a apresentação compartilhada, retirando controles de edição pelo fluxo vigente.
+
 ## Modo Telhado — T-046
 
 Nas propriedades, a escolha do lado baixo usa grade 2×2 de botões com dimensões iguais, sem moldura aninhada; título curto e orientação auxiliar separam nome do campo e instrução. Os quatro beirais usam duas colunas com nomes dos lados, conservando unidades, nomes acessíveis, erros e destaque da borda. A confirmação ocupa a largura do painel; a linha secundária reúne Cancelar textual e Girar/Duplicar/Excluir somente com ícones centrais, dicas e nomes acessíveis. Exclusão conserva cor de perigo e afastamento próprio. Não alterar regras de confirmação, cancelamento, rascunhos ou bloqueios.

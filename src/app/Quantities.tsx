@@ -2,6 +2,8 @@ import {
   useSlabConcreteBudget,
   SlabConcreteBudget,
 } from "./SlabConcreteBudget";
+import { useRoofBudget, RoofBudget } from "./RoofBudget";
+import { deferRoofTransition } from "../state/roof-transition";
 import {
   useGroutBudget,
   GroutBudgetSummary,
@@ -309,7 +311,20 @@ export function Quantities({
     priceSaving,
     setPriceSaving,
   );
+  const roofs = useRoofBudget(
+    doc,
+    busy,
+    readonly || references.working,
+    priceSaving,
+    setPriceSaving,
+  );
   const totals = [
+    {
+      label: "Subtotal de telhados",
+      target: "budget-group-roofs",
+      value: roofs.report.cost,
+      partial: false,
+    },
     {
       label: "Subtotal de concreto",
       target: "budget-group-slabConcrete",
@@ -385,6 +400,7 @@ export function Quantities({
     surface,
     grout,
     slabConcrete,
+    roofs,
   });
   async function locateIssue(issue: BudgetIssue) {
     const version = ++navigationVersion.current;
@@ -399,6 +415,25 @@ export function Quantities({
     )
       return;
     const state = useStore.getState();
+    if (issue.roofId && !state.busy && !references.working && !exporting) {
+      const navigate = () => {
+        const current = useStore.getState();
+        if (current.doc?.project.id !== projectId) return;
+        const roof = current.doc.model.roofs?.find(
+          (r) => r.id === issue.roofId,
+        );
+        if (!roof || roof.covering?.type) return;
+        current.switchFloor(roof.floorId);
+        current.inspect({
+          mode: "roof",
+          roofTarget: { id: roof.id, requestId: crypto.randomUUID() },
+        });
+        current.setPropertiesCollapsed(false);
+        setOpen(false);
+      };
+      if (!deferRoofTransition(navigate)) navigate();
+      return;
+    }
     if (issue.openingKey && !state.busy && !references.working && !exporting) {
       const current = state.doc!;
       const opening = firstPendingOpening(current, issue.openingKey);
@@ -476,7 +511,8 @@ export function Quantities({
       Object.keys(openings.drafts).length > 0 ||
       Object.keys(surface.drafts).length > 0 ||
       Object.keys(grout.drafts).length > 0 ||
-      Object.keys(slabConcrete.drafts).length > 0,
+      Object.keys(slabConcrete.drafts).length > 0 ||
+      Object.keys(roofs.drafts).length > 0,
     referenceWorking: references.working,
   };
   async function exportPdf() {
@@ -625,10 +661,10 @@ export function Quantities({
                 Quantitativos e estimativa de custos de tijolos, ferragens,
                 materiais de assentamento, esquadrias, impermeabilização de
                 superfície de paredes, bases e lajes, rejunte, microconcreto e
-                concreto das lajes do projeto, com base nos preços informados e
-                nas perdas de tijolos e microconcreto e nas perdas de concreto
-                por laje. Inclui resumo dos materiais e detalhamento por
-                pavimento e fiada.
+                concreto das lajes e cobertura/estrutura dos telhados do
+                projeto, com base nos preços informados e nas perdas de tijolos
+                e microconcreto e nas perdas de concreto por laje. Inclui resumo
+                dos materiais e detalhamento por pavimento e fiada.
               </p>
             </header>
 
@@ -738,7 +774,7 @@ export function Quantities({
                             type="button"
                             aria-label={`Localizar: ${issue.label} — ${issue.reason}`}
                             disabled={
-                              !!issue.openingKey &&
+                              (!!issue.openingKey || !!issue.roofId) &&
                               (busy || references.working || exporting)
                             }
                             onClick={() => void locateIssue(issue)}
@@ -780,6 +816,7 @@ export function Quantities({
               )}
               <SettlementBudgetSummary model={settlement} />
               <SlabConcreteBudget model={slabConcrete} />
+              <RoofBudget model={roofs} />
               <OpeningBudgetSummary model={openings} />
               <SteelBudgetSummary model={steel} />
               <GroutBudgetSummary model={grout} />

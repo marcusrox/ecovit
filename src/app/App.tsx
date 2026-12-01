@@ -1,3 +1,4 @@
+import { isPlanMeasurement } from "../domain/measurements";
 import { ElementPicker } from "./ElementPicker";
 import { DrawingExport } from "./drawing-export/DrawingExport";
 import { RoomProperties } from "../editor/Rooms";
@@ -1518,7 +1519,8 @@ function EditorApp() {
                     !!editingDoc!.model.imageElements.length ||
                     !!editingDoc!.model.roomLabels.length ||
                     !!editingDoc!.model.roomBoundaries.length ||
-                    !!editingDoc!.model.measurements.length ||
+                    !!editingDoc!.model.measurements.filter(isPlanMeasurement)
+                      .length ||
                     !!editingDoc!.model.openings.length) && (
                     <ElementPicker
                       key={`${doc.project.id}-${editingDoc!.viewFloorId}`}
@@ -1547,9 +1549,9 @@ function EditorApp() {
                         editingDoc!.model.roomBoundaries.some(
                           (l) => l.id === selected,
                         ) ||
-                        editingDoc!.model.measurements.some(
-                          (m) => m.id === selected,
-                        ) ||
+                        editingDoc!.model.measurements
+                          .filter(isPlanMeasurement)
+                          .some((m) => m.id === selected) ||
                         editingDoc!.model.slabs.some(
                           (s) =>
                             s.id === selected ||
@@ -1628,13 +1630,17 @@ function EditorApp() {
                           ))}
                         </optgroup>
                       )}
-                      {!!editingDoc!.model.measurements.length && (
+                      {!!editingDoc!.model.measurements.filter(
+                        isPlanMeasurement,
+                      ).length && (
                         <optgroup label="Medidas">
-                          {editingDoc!.model.measurements.map((m, i) => (
-                            <option key={m.id} value={m.id}>
-                              Medida {i + 1} · {measurementText(m)}
-                            </option>
-                          ))}
+                          {editingDoc!.model.measurements
+                            .filter(isPlanMeasurement)
+                            .map((m, i) => (
+                              <option key={m.id} value={m.id}>
+                                Medida {i + 1} · {measurementText(m)}
+                              </option>
+                            ))}
                         </optgroup>
                       )}
                       {!!editingDoc!.model.slabs.length && (
@@ -1714,9 +1720,9 @@ function EditorApp() {
                       (l) => l.id === selected,
                     ) ? (
                     <RoomProperties key={selected} doc={editingDoc!} />
-                  ) : editingDoc!.model.measurements.some(
-                      (m) => m.id === selected,
-                    ) ? (
+                  ) : editingDoc!.model.measurements
+                      .filter(isPlanMeasurement)
+                      .some((m) => m.id === selected) ? (
                     <MeasurementProperties doc={editingDoc!} />
                   ) : editingDoc!.model.imageElements.some(
                       (e) => e.id === selected,

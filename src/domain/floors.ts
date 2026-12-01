@@ -184,6 +184,11 @@ export function duplicateFloor(
   const target = added.model.floors.find(
     (f) => !doc.model.floors.some((old) => old.id === f.id),
   )!;
+  const roofIds = new Map(
+    (doc.model.roofs ?? [])
+      .filter((r) => r.floorId === floorId)
+      .map((r) => [r.id, crypto.randomUUID()]),
+  );
   const original = doc.model.walls.filter((w) => w.floorId === floorId);
   const ids = new Map(original.map((w) => [w.id, crypto.randomUUID()]));
   const remap = (list: string[]) => list.map((id) => ids.get(id)!);
@@ -217,7 +222,7 @@ export function duplicateFloor(
           .filter((r) => r.floorId === floorId)
           .map((r) => ({
             ...structuredClone(r),
-            id: crypto.randomUUID(),
+            id: roofIds.get(r.id)!,
             floorId: target.id,
           })),
       ],
@@ -273,6 +278,7 @@ export function duplicateFloor(
           .filter((m) => m.floorId === floorId)
           .map((m) => ({
             ...m,
+            ...(m.roofId ? { roofId: roofIds.get(m.roofId)! } : {}),
             id: crypto.randomUUID(),
             floorId: target.id,
             a: { ...m.a },

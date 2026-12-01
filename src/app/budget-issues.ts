@@ -1,4 +1,6 @@
 import type { useSlabConcreteBudget } from "./SlabConcreteBudget";
+import type { useRoofBudget } from "./RoofBudget";
+import { roofPriceLabels } from "../domain/roof-budget";
 import { concreteLabels } from "../domain/slab-concrete-budget";
 import { groutFields, groutLabels } from "../domain/grout-budget";
 import type { useGroutBudget } from "./GroutBudget";
@@ -25,6 +27,7 @@ import type { useOpeningBudget } from "./OpeningBudget";
 import type { useSurfaceBudget } from "./SurfaceBudget";
 
 export type BudgetSection =
+  | "roofs"
   | "slabConcrete"
   | "grout"
   | "bricks"
@@ -43,8 +46,10 @@ export type BudgetIssue = {
   section: BudgetSection;
   target?: string;
   openingKey?: string;
+  roofId?: string;
 };
 type Input = {
+  roofs?: Pick<ReturnType<typeof useRoofBudget>, "report">;
   slabConcrete?: Pick<ReturnType<typeof useSlabConcreteBudget>, "report">;
   grout?: Pick<ReturnType<typeof useGroutBudget>, "report" | "errors">;
   doc: Project;
@@ -430,6 +435,40 @@ export function budgetIssues(m: Input): BudgetIssue[] {
     for (const key of groutFields)
       if (g.errors[key])
         field("grout", `grout:${key}`, groutLabels[key], g.errors[key]!);
+  }
+  if (m.roofs) {
+    for (const row of m.roofs.report.rows) {
+      if (!row.roof.covering?.type)
+        add({
+          id: `roofs:${row.roof.id}:type`,
+          label: `Cobertura · ${row.label}`,
+          reason: "Tipo de cobertura não informado (identificação).",
+          guidance: "Informe o tipo nas propriedades do telhado.",
+          section: "roofs",
+          roofId: row.roof.id,
+        });
+      for (const [key, reason] of Object.entries(row.errors))
+        field(
+          "roofs",
+          `roofs:${row.roof.id}:${key}`,
+          `${roofPriceLabels[key as keyof typeof roofPriceLabels]} · ${row.label}`,
+          reason,
+        );
+      if (row.error)
+        sectionIssue(
+          "roofs",
+          row.label,
+          row.error,
+          "Confira o telhado e seus parâmetros.",
+        );
+    }
+    if (m.roofs.report.error)
+      sectionIssue(
+        "roofs",
+        "Telhados",
+        m.roofs.report.error,
+        "Revise os valores dos telhados.",
+      );
   }
   if (m.slabConcrete) {
     for (const row of m.slabConcrete.report.rows) {

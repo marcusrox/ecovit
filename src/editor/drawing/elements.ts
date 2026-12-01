@@ -1,3 +1,4 @@
+import { isPlanMeasurement } from "../../domain/measurements";
 import type {
   Terrain,
   TerrainCompass,
@@ -158,7 +159,7 @@ export function drawMeasurements(
   preview: Measurement | null = null,
   isEditing?: (m: Measurement) => boolean,
 ) {
-  for (const m of rendered) {
+  for (const m of rendered.filter(isPlanMeasurement)) {
     const line = measurementGeometry(m);
     const a = {
       x: line.a.x * camera.scale + camera.x,

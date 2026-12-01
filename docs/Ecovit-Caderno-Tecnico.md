@@ -1,6 +1,20 @@
 # Ecovit — Caderno técnico
 
+## Comprimentos de medidas sobre telhados — T-049
+
+Uma medida de Telhado fixa a/b em XY, em múltiplos de meia unidade interna (0,05 mm); offset permanece inteiro de 0,1 mm. A superfície é o mínimo dos planos ativos da cobertura, no retângulo fechado com beirais. Por convexidade, verificar a inclusão das duas pontas nesse retângulo garante a inclusão de todo o segmento. Sem cobertura integral ou referência válida, conservar XY e informar a indisponibilidade do percurso.
+
+Parametrizar P(t)=a+t(b−a), t∈[0,1]. Cada plano fornece uma função afim de t. Particionar pelos cruzamentos entre essas funções no intervalo; em cada trecho, escolher o plano mínimo no ponto médio e somar Δt×hypot(dx,dy,gradiente·(dx,dy)). Esse cálculo mede a linha que acompanha as águas, e não a corda espacial entre as pontas ou o menor percurso livre. Usar coordenadas locais à base, sem somar/subtrair a cota global, para evitar cancelamento numérico. Descartar somente parâmetros repetidos dentro de 64×Number.EPSILON, independente do zoom; não ampliar os limites do retângulo por tolerância visual. Encontros coincidentes têm a mesma altura, são integrados uma vez; termos de comprimento zero não acrescentam trechos.
+
+Calcular sem arredondamento intermediário e apresentar em cm com até duas casas. Exemplos: 400 cm no sentido da subida a 20% →407,92 cm; na direção de altura constante →400 cm. Em uma água com gradiente X de 20%, dx=300 cm e dy=400 cm dão XY=500 cm e percurso≈503,59 cm. Duas águas com 200 cm horizontais de cada lado da cumeeira a 20% dão XY=400 cm e percurso≈407,92 cm, embora as pontas estejam na mesma altura. Inverter a/b, alterar altura/cota uniformemente ou mudar a câmera não altera os comprimentos. Medidas não são peças, área orçamentária ou comprovação construtiva.
+
 ## Telhados retangulares — T-046
+
+### Área inclinada para orçamento — T-048
+
+As projeções das águas particionam o retângulo externo com beirais e todos os planos ativos têm gradiente de módulo s=p/10000 (p em centésimos de %). Portanto, a soma das áreas inclinadas é A=(largura+beirais esquerdo/direito)×(profundidade+beirais superior/inferior)×sqrt(1+s²). Essa equivalência vale para uma, duas e quatro águas, inclusive base quadrada e beirais assimétricos. Comprimentos internos usam 0,1 mm; A em m² equivale a W×D×sqrt(100000000+p²)/10¹². Não descontar sobreposição entre telhados independentes nem aplicar perdas. Cota e altura de referência não afetam A.
+
+Área exibida usa aproximação numérica, sem alimentar custos arredondados. Para preço c em centavos/m², o custo exato em centavos é sqrt((W×D×c)²×(100000000+p²))/10¹². Calcular o piso por raiz inteira bigint e comparar o quadrado do limiar de meio centavo, arredondando empates para cima; isso evita aproximar a raiz irracional no cálculo financeiro. Parcelas e somas devem caber em inteiro seguro. Exemplo: base 4×3 m, quatro beirais de 0,50 m e 20% dão A≈20,39607805 m²; cobertura a R$100/m² →R$2.039,61 e estrutura a R$50/m² →R$1.019,80, subtotal R$3.059,41. Sem recomendação construtiva.
 
 Convenção geométrica de representação, sem dimensionamento ou comprovação de apoio. Base retangular alinhada aos eixos; comprimento/largura, altura relativa e beirais em 0,1 mm, inclinação em centésimos de %. Coordenadas da base admitem meia unidade interna para preservar exatamente giro de 90° pelo centro quando as dimensões têm paridades diferentes. A entrada de dimensões continua com precisão de 0,01 cm. Giro horário transforma lados e orientação junto com a base; quatro giros são identidade.
 

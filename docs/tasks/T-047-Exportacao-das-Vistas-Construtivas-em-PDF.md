@@ -8,7 +8,7 @@
 
 **Data de execução** — 2026-11-30
 
-**Aceite manual** — Pendente
+**Aceite manual** — Confirmado pelo solicitante em 2026-12-01
 
 ## Alteração e limites
 
@@ -149,3 +149,7 @@ Revisão solicitada em 2026-11-30: reproduzidos e corrigidos dois problemas. O e
 Conferência dirigida: o novo teste de grampo reproduziu a redução indevida e passou após a correção; o teste com fontes reais reproduziu a perda de rótulos em coordenadas negativas e passou após o ajuste. Foram aprovados 52 testes unitários em três arquivos (4,75 s) e quatro cenários no Chrome (1,7 min com preparo), cobrindo o caso negativo, Máxima em Planta/vista construtiva e a regressão numérica de Planta/Fiadas. O ajuste final dos limites do símbolo foi revalidado no recorte de dez testes construtivos (4,95 s), aproveitando as evidências dos aspectos preservados. Evidências em `.tools/pdf-review/`: `clamp-before.log`, `negative-before.log`, `unit.log`, `unit-final.log` e `e2e.log`. Nenhuma asserção ou timeout foi enfraquecido. Aceite manual permanece pendente.
 
 Build com typecheck e lint dos arquivos revisados aprovados (`build.log` e `lint.log` no mesmo diretório). A compilação conserva o aviso conhecido de tamanho de chunk e os avisos de comentários de anotações das dependências; nenhum impediu a geração. Pedido adicional incorporado: Máxima passou a ser a primeira opção em todos os seletores, por reordenação da lista compartilhada, conferida por inspeção; valores iniciais controlados e alternativas numéricas preservados. Sem commit ou push adicional.
+
+### Confirmação de aceite manual — 2026-12-01
+
+Solicitante confirmou expressamente o aceite das tasks T-041, T-045, T-046 e T-047 nesta data. Aceite manual registrado para a entrega atual, incluindo os ajustes documentados acima. As menções anteriores a aceite pendente preservam a situação histórica de cada etapa; o estado vigente é o do cabeçalho. Evidências e datas de execução técnica preservadas.
