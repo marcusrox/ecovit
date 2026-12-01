@@ -4,6 +4,13 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  createContext,
+  createElement,
+  useContext,
+  useMemo,
+  type Dispatch,
+  type SetStateAction,
+  type ReactNode,
 } from "react";
 
 export const MIN_CAMERA_SCALE = 0.000001;
@@ -31,80 +38,109 @@ export function readProjectView(id: string): View | null {
   return null;
 }
 
-function saveProjectView(id: string, camera: Camera, size: Size): string {
+function saveProjectView(id: string, view: View): string {
   try {
-    localStorage.setItem(
-      projectViewKey(id),
-      JSON.stringify({
-        centerX: (size.width / 2 - camera.x) / camera.scale,
-        centerY: (size.height / 2 - camera.y) / camera.scale,
-        scale: camera.scale,
-      }),
-    );
+    localStorage.setItem(projectViewKey(id), JSON.stringify(view));
     return "";
   } catch {
     return "Não foi possível salvar a visualização para a próxima abertura.";
   }
 }
 
-// The Canvas is mounted separately for each project ID.
-export function useProjectCamera(id: string, panning: boolean) {
-  const [saved] = useState(() => readProjectView(id));
+const ProjectCameraContext = createContext<{
+  view: View | null;
+  setView: Dispatch<SetStateAction<View | null>>;
+} | null>(null);
+
+/** One world-space center/scale; each surface keeps its own viewport dimensions. */
+export function ProjectCameraProvider({
+  id,
+  children,
+}: {
+  id: string;
+  children: ReactNode;
+}) {
+  const [view, setView] = useState<View | null>(() => readProjectView(id));
+  const latest = useRef(view);
+  useLayoutEffect(() => {
+    latest.current = view;
+  }, [view]);
+  useEffect(() => {
+    const save = () => {
+      if (latest.current) saveProjectView(id, latest.current);
+    };
+    window.addEventListener("pagehide", save);
+    return () => {
+      save();
+      window.removeEventListener("pagehide", save);
+    };
+  }, [id]);
+  const value = useMemo(() => ({ view, setView }), [view]);
+  return createElement(ProjectCameraContext.Provider, { value }, children);
+}
+
+const initialCamera = { x: 120, y: 100, scale: 0.012 };
+const cameraFor = (view: View, size: Size): Camera => ({
+  x: size.width / 2 - view.centerX * view.scale,
+  y: size.height / 2 - view.centerY * view.scale,
+  scale: view.scale,
+});
+const viewFor = (camera: Camera, size: Size): View => ({
+  centerX: (size.width / 2 - camera.x) / camera.scale,
+  centerY: (size.height / 2 - camera.y) / camera.scale,
+  scale: camera.scale,
+});
+
+export function useProjectCamera(id: string, panning: boolean, active = true) {
+  const shared = useContext(ProjectCameraContext);
+  if (!shared) throw new Error("A câmera precisa do contexto do projeto.");
+  const { view, setView } = shared;
   const [size, setSize] = useState<Size>({ width: 900, height: 700 });
-  const [camera, setCamera] = useState<Camera>(() =>
-    saved
-      ? {
-          x: 450 - saved.centerX * saved.scale,
-          y: 350 - saved.centerY * saved.scale,
-          scale: saved.scale,
-        }
-      : { x: 120, y: 100, scale: 0.012 },
+  const camera = useMemo(
+    () => (view ? cameraFor(view, size) : initialCamera),
+    [view, size],
   );
   const [error, setError] = useState("");
   const measured = useRef(false);
   const [ready, setReady] = useState(false);
   const dimensions = useRef(size);
-  const latest = useRef({ camera, size });
-  useLayoutEffect(() => {
-    latest.current = { camera, size };
-  }, [camera, size]);
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  const setCamera = useCallback(
+    (change: SetStateAction<Camera>) => {
+      if (!activeRef.current) return;
+      setView((previous) => {
+        const old = previous
+          ? cameraFor(previous, dimensions.current)
+          : initialCamera;
+        return viewFor(
+          typeof change === "function" ? change(old) : change,
+          dimensions.current,
+        );
+      });
+    },
+    [setView],
+  );
 
   const resize = useCallback(
     (next: Size) => {
-      if (next.width <= 0 || next.height <= 0) return;
-      const previous = dimensions.current;
-      if (measured.current || saved)
-        setCamera((c) => ({
-          ...c,
-          x: c.x + (next.width - previous.width) / 2,
-          y: c.y + (next.height - previous.height) / 2,
-        }));
+      if (next.width <= 0 || next.height <= 0 || !activeRef.current) return;
+      setView((previous) => previous ?? viewFor(initialCamera, next));
       measured.current = true;
       setReady(true);
       dimensions.current = next;
-      setSize(next);
+      setSize((previous) =>
+        previous.width === next.width && previous.height === next.height
+          ? previous
+          : next,
+      );
     },
-    [saved],
+    [setView],
   );
 
   useEffect(() => {
-    function save() {
-      if (!measured.current) return;
-      saveProjectView(id, latest.current.camera, latest.current.size);
-    }
-    const pagehide = () => {
-      save();
-    };
-    window.addEventListener("pagehide", pagehide);
-    return () => {
-      save();
-      window.removeEventListener("pagehide", pagehide);
-    };
-  }, [id]);
-
-  useEffect(() => {
-    if (!measured.current || panning) return;
-    setError(saveProjectView(id, camera, size));
-  }, [id, camera, size, panning]);
+    if (!measured.current || panning || !active || !view) return;
+    setError(saveProjectView(id, view));
+  }, [id, view, panning, active, ready]);
   return { camera, setCamera, size, resize, error, ready };
 }

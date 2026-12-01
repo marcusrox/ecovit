@@ -2,7 +2,13 @@ import { wrapText } from "../../domain/text";
 import { PDFDocument } from "pdf-lib";
 import { display, type Project } from "../../domain/project";
 import type { LabelPreferences } from "../../state/preferences";
-import { preparePages, type ExportOptions } from "./pages";
+import {
+  preparePages,
+  fitDrawing,
+  scaleDescription,
+  HIGH_DETAIL_SCALE,
+  type ExportOptions,
+} from "./pages";
 import {
   drawScene,
   sceneBounds,
@@ -127,10 +133,18 @@ export async function generateDrawingPdf(
     const common = courseBoxes.length ? union(courseBoxes) : null;
     const drawWidth = (width - 24) * PX,
       drawHeight = (height - 88) * PX;
+    const layouts = drawings.map((drawing, i) =>
+      fitDrawing(
+        drawing.mode === "course" && drawing.scale !== "maximum"
+          ? common!
+          : bounds[i],
+        { x: 12 * PX, y: 47 * PX, width: drawWidth, height: drawHeight },
+        drawing.scale,
+      ),
+    );
     for (let i = 0; i < drawings.length; i++) {
-      const b = drawings[i].mode === "course" ? common! : bounds[i],
-        s = (0.1 * PX) / drawings[i].scale;
-      if (b.width * s > drawWidth || b.height * s > drawHeight)
+      const { bounds: b, scale: s } = layouts[i];
+      if (b.width * s > drawWidth + 1e-6 || b.height * s > drawHeight + 1e-6)
         throw Error(
           `${drawings[i].mode === "plan" ? "Planta" : `Fiada ${drawings[i].course}`} não cabe inteira em ${options.paper} na escala 1:${drawings[i].scale}. Escolha outro papel, orientação ou escala.`,
         );
@@ -311,24 +325,30 @@ export async function generateDrawingPdf(
           ? "Planta"
           : `Fiada ${drawing.course} · ${display(row!.bottom)}–${display(row!.top)} cm`;
       const { canvas: c, ctx } = canvas(width, height);
-      frame(ctx, i, `${title} · Escala 1:${drawing.scale}`);
-      const b = drawing.mode === "course" ? common! : bounds[i],
-        scale = (0.1 * PX) / drawing.scale;
-      const camera = {
-        scale,
-        x: 12 * PX + (drawWidth - b.width * scale) / 2 - b.x * scale,
-        y: 47 * PX + (drawHeight - b.height * scale) / 2 - b.y * scale,
-      };
+      const layout = layouts[i];
+      frame(
+        ctx,
+        i,
+        `${title} · ${scaleDescription(drawing.scale === "maximum" ? layout.denominator : drawing.scale, drawing.scale === "maximum")}`,
+      );
+      const camera = { scale: layout.scale, x: layout.x, y: layout.y };
       // A page rectangle is independent of the editor's camera and viewport.
       ctx.save();
       ctx.beginPath();
       ctx.rect(10 * PX, 45 * PX, (width - 20) * PX, (height - 84) * PX);
       ctx.clip();
+      const factor =
+        drawing.scale === "maximum" ? camera.scale / HIGH_DETAIL_SCALE : 1;
+      ctx.scale(factor, factor);
       drawScene(
         ctx,
         scenes[i],
-        camera,
-        { width: width * PX, height: height * PX },
+        {
+          scale: camera.scale / factor,
+          x: camera.x / factor,
+          y: camera.y / factor,
+        },
+        { width: (width * PX) / factor, height: (height * PX) / factor },
         resources,
       );
       ctx.restore();

@@ -30,6 +30,7 @@ import { editFloor } from "../domain/floors";
 import { FiadaPanel, FiadaToolbar } from "../editor/Fiada";
 import { WallConstructionView } from "../editor/WallConstruction";
 import { RoofEditor } from "../editor/Roofs";
+import { ProjectCameraProvider } from "../editor/useProjectCamera";
 import {
   useCallback,
   useEffect,
@@ -538,6 +539,7 @@ function EditorApp() {
     readonly = useStore((s) => s.readonly),
     saved = useStore((s) => s.saved),
     message = useStore((s) => s.message);
+  const [roofToolbar, setRoofToolbar] = useState<HTMLDivElement | null>(null);
   const [readyProjectId, setReadyProjectId] = useState<string | null>(null);
   const preparingCanvas = !!doc && readyProjectId !== doc.project.id;
   const openingProjectId =
@@ -1320,6 +1322,10 @@ function EditorApp() {
           >
             <div className={styles.toolbar}>
               <div className={styles.tools}>
+                <div
+                  ref={setRoofToolbar}
+                  style={{ display: mode === "roof" ? "contents" : "none" }}
+                />
                 {mode === "plan" && (
                   <>
                     <button
@@ -1669,75 +1675,83 @@ function EditorApp() {
               />
             )}
           </div>
-          <main className={styles.workspace}>
-            <div
-              style={{ display: wallViewOpen || mode === "roof" ? "none" : "contents" }}
-              inert={wallViewOpen || mode === "roof"}
-            >
-              <Canvas
-                key={doc.project.id}
-                onReady={setReadyProjectId}
-                tool={tool}
-                setTool={changeTool}
-                side={side}
-                setSide={setSide}
-              />
-              {diagnostics ? (
-                <Diagnostics
-                  close={() => setDiagnostics(false)}
-                  settings={() => setSettings(true)}
+          <ProjectCameraProvider key={doc.project.id} id={doc.project.id}>
+            <main className={styles.workspace}>
+              <div
+                style={{
+                  display:
+                    wallViewOpen || mode === "roof" ? "none" : "contents",
+                }}
+                inert={wallViewOpen || mode === "roof"}
+              >
+                <Canvas
+                  key={doc.project.id}
+                  onReady={setReadyProjectId}
+                  tool={tool}
+                  setTool={changeTool}
+                  side={side}
+                  setSide={setSide}
                 />
-              ) : mode === "plan" ? (
-                textDraft ||
-                editingDoc!.model.texts.some((t) => t.id === selected) ? (
-                  <TextProperties setTool={changeTool} />
-                ) : editingDoc!.model.terrain?.id === selected ||
-                  (!!editingDoc!.model.terrain?.compass &&
-                    compassSelectionId(editingDoc!.model.terrain) ===
-                      selected) ? (
-                  <TerrainProperties doc={editingDoc!} />
-                ) : editingDoc!.model.roomLabels.some(
-                    (l) => l.id === selected,
-                  ) ||
-                  editingDoc!.model.roomBoundaries.some(
-                    (l) => l.id === selected,
-                  ) ? (
-                  <RoomProperties key={selected} doc={editingDoc!} />
-                ) : editingDoc!.model.measurements.some(
-                    (m) => m.id === selected,
-                  ) ? (
-                  <MeasurementProperties doc={editingDoc!} />
-                ) : editingDoc!.model.imageElements.some(
-                    (e) => e.id === selected,
-                  ) ? (
-                  <ImageElementProperties key={selected} doc={editingDoc!} />
-                ) : editingDoc!.model.slabs.some(
-                    (s) =>
-                      s.id === selected ||
-                      s.openings.some((o) => o.id === selected),
-                  ) ? (
-                  <SlabProperties
-                    key={`${editingDoc!.viewFloorId}-${tool}-${selected}`}
-                    doc={editingDoc!}
-                    setTool={changeTool}
+                {diagnostics ? (
+                  <Diagnostics
+                    close={() => setDiagnostics(false)}
+                    settings={() => setSettings(true)}
                   />
-                ) : pendingOpening ||
-                  doc.model.openings.some((o) => o.id === selected) ? (
-                  <OpeningProperties doc={editingDoc!} />
+                ) : mode === "plan" ? (
+                  textDraft ||
+                  editingDoc!.model.texts.some((t) => t.id === selected) ? (
+                    <TextProperties setTool={changeTool} />
+                  ) : editingDoc!.model.terrain?.id === selected ||
+                    (!!editingDoc!.model.terrain?.compass &&
+                      compassSelectionId(editingDoc!.model.terrain) ===
+                        selected) ? (
+                    <TerrainProperties doc={editingDoc!} />
+                  ) : editingDoc!.model.roomLabels.some(
+                      (l) => l.id === selected,
+                    ) ||
+                    editingDoc!.model.roomBoundaries.some(
+                      (l) => l.id === selected,
+                    ) ? (
+                    <RoomProperties key={selected} doc={editingDoc!} />
+                  ) : editingDoc!.model.measurements.some(
+                      (m) => m.id === selected,
+                    ) ? (
+                    <MeasurementProperties doc={editingDoc!} />
+                  ) : editingDoc!.model.imageElements.some(
+                      (e) => e.id === selected,
+                    ) ? (
+                    <ImageElementProperties key={selected} doc={editingDoc!} />
+                  ) : editingDoc!.model.slabs.some(
+                      (s) =>
+                        s.id === selected ||
+                        s.openings.some((o) => o.id === selected),
+                    ) ? (
+                    <SlabProperties
+                      key={`${editingDoc!.viewFloorId}-${tool}-${selected}`}
+                      doc={editingDoc!}
+                      setTool={changeTool}
+                    />
+                  ) : pendingOpening ||
+                    doc.model.openings.some((o) => o.id === selected) ? (
+                    <OpeningProperties doc={editingDoc!} />
+                  ) : (
+                    <Properties
+                      key={editingDoc!.viewFloorId}
+                      doc={editingDoc!}
+                      openWallConstruction={openWallConstruction}
+                    />
+                  )
                 ) : (
-                  <Properties
-                    key={editingDoc!.viewFloorId}
-                    doc={editingDoc!}
-                    openWallConstruction={openWallConstruction}
-                  />
-                )
-              ) : (
-                <FiadaPanel />
-              )}
-            </div>
-            <WallConstructionView key={doc.project.id} />
-            <RoofEditor key={`roof-${doc.project.id}`} />
-          </main>
+                  <FiadaPanel />
+                )}
+              </div>
+              <WallConstructionView key={doc.project.id} />
+              <RoofEditor
+                key={`roof-${doc.project.id}`}
+                toolbar={roofToolbar}
+              />
+            </main>
+          </ProjectCameraProvider>
           <footer className={styles.footer}>
             <button
               disabled={busy}

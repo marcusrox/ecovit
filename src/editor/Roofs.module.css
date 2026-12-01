@@ -7,7 +7,7 @@
   min-width: 0;
   min-height: 320px;
   overflow: hidden;
-  background: #f5f4ee;
+  background: #f8faf5;
 }
 .canvas {
   width: 100%;
@@ -17,58 +17,55 @@
   touch-action: none;
 }
 .toolbar {
-  position: absolute;
-  z-index: 2;
-  top: 8px;
-  left: 8px;
-  right: 8px;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
-  pointer-events: none;
-}
-.toolbar > * {
-  pointer-events: auto;
+  gap: 4px;
+  min-width: 0;
 }
 .toolbar label {
-  background: #fff;
-  padding: 7px;
-  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  padding: 5px 8px;
+}
+.toolbar > * {
+  flex: none;
+}
+.toolbar input {
+  margin: 0;
+  accent-color: #205b46;
+}
+.toolbar button[aria-pressed="true"] {
+  background: #e6eddf;
+  border-color: #cddbc3;
+  color: #224c35;
+}
+.bottom {
+  flex-wrap: wrap;
+}
+.bottom > :last-child {
+  margin-left: auto;
 }
 .hint {
-  position: absolute;
-  pointer-events: none;
-  bottom: 0;
-  left: 8px;
-  right: 8px;
-  padding: 6px;
-  background: #f5f4eeed;
-  font-size: 12px;
+  flex: 0 1 auto;
+  max-width: 100%;
+  margin: 0;
+  padding: 5px;
+  border-radius: 4px;
+  background: #f8faf5ed;
+  font-size: 11px;
 }
-.panel {
-  width: 330px;
-  flex: none;
-  padding: 16px;
-  overflow: auto;
-  min-width: 0;
-  background: #fff;
-  border-left: 1px solid #dbe2d9;
-}
-.panel h2 {
-  font-size: 18px;
-  margin-top: 0;
-}
-.panel h3 {
-  font-size: 15px;
-  margin: 18px 0 8px;
+.hint:empty {
+  display: none;
 }
 .panel label {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  margin: 8px 0;
-  font-size: 12px;
+  margin: 0;
+  font-size: 11px;
   min-width: 0;
 }
 .panel input,
@@ -85,19 +82,26 @@
 }
 .panel p,
 .panel small {
-  font-size: 12px;
+  font-size: 11px;
   line-height: 1.5;
 }
 .panel fieldset {
-  margin: 12px 0;
-  padding: 8px;
-  border: 1px solid #dbe2d9;
-  border-radius: 6px;
   min-width: 0;
+}
+.panel legend {
+  font-weight: 650;
+  color: #315546;
+}
+.panel small {
+  color: #637267;
+}
+.panel input:disabled,
+.panel select:disabled {
+  opacity: 0.65;
 }
 .fields {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 .actions {
@@ -115,11 +119,11 @@
 }
 .error {
   color: #a12525;
-  font-size: 12px;
+  font-size: 11px;
 }
 .profile {
   width: 100%;
-  height: 190px;
+  height: auto;
   border: 1px solid #e0e5dc;
   background: #fafbf8;
 }

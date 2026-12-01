@@ -95,6 +95,402 @@ async function screenPoint(page: Page, x: number, y: number) {
     { x, y },
   );
 }
+test("T-046 ajuda lateral e mensagens contextuais compactas @interface", async ({
+  page,
+}) => {
+  await load(page);
+  const before = await snapshot(page);
+  const canvas = page.getByTestId("roof-canvas");
+  const status = canvas
+    .locator("..")
+    .getByRole("status", { includeHidden: true });
+  await expect(status).toBeEmpty();
+  await expect(status).toBeHidden();
+  const panel = page.getByRole("complementary", {
+    name: "Propriedades do telhado",
+  });
+  const help = panel
+    .locator("details")
+    .filter({ hasText: "Como usar o editor" });
+  await expect(help).not.toHaveAttribute("open", "");
+  await help.locator("summary").focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    help.getByText(/A base do telhado aparece tracejada/),
+  ).toBeVisible();
+  await expect(help.getByText(/Roda do mouse: zoom/)).toBeVisible();
+  await page
+    .getByRole("button", { name: "Criar telhado", exact: true })
+    .click();
+  await expect(status).toHaveText("Marque o primeiro canto da base.");
+  const messageBox = (await status.boundingBox())!;
+  const canvasBox = (await canvas.boundingBox())!;
+  expect(messageBox.width).toBeLessThan(canvasBox.width / 2);
+  await page.mouse.click(canvasBox.x + 200, canvasBox.y + 180);
+  await expect(status).toHaveText("Marque o canto oposto da base.");
+  await page.getByRole("button", { name: "Selecionar", exact: true }).click();
+  await expect(status).toBeEmpty();
+  await expect(status).toBeHidden();
+  await expect(
+    page.getByRole("group", { name: "Zoom dos telhados" }),
+  ).toBeVisible();
+  expect(await snapshot(page)).toEqual(before);
+});
+test("T-046 ferramentas e propriedades no padrão de Planta @interface", async ({
+  page,
+}) => {
+  await load(page, true);
+  const before = await snapshot(page);
+  const tools = page.getByRole("group", {
+    name: "Ferramentas do editor",
+    exact: true,
+  });
+  const roofTools = tools.getByRole("group", {
+    name: "Ferramentas de telhado",
+  });
+  const canvas = page.getByTestId("roof-canvas");
+  await expect(
+    roofTools.getByRole("button", { name: /Enquadrar/ }),
+  ).toHaveCount(0);
+  const zoomControls = page.getByRole("group", { name: "Zoom dos telhados" });
+  const view = () =>
+    canvas.evaluate((node) => {
+      const svg = node as SVGSVGElement;
+      // SVGAnimatedRect exposes float32 values; use the authored camera coordinates.
+      const [x, y, width, height] = svg
+        .getAttribute("viewBox")!
+        .split(/\s+/)
+        .map(Number);
+      return {
+        scale: svg.clientWidth / width,
+        x: x + width / 2,
+        y: y + height / 2,
+      };
+    });
+  const initialView = await view();
+  await zoomControls.getByRole("button", { name: "Ampliar zoom" }).click();
+  const enlarged = await view();
+  expect(enlarged.scale / initialView.scale).toBeCloseTo(1.2, 6);
+  expect(enlarged.x).toBeCloseTo(initialView.x, 5);
+  expect(enlarged.y).toBeCloseTo(initialView.y, 5);
+  await expect(zoomControls).toContainText(
+    `${Math.round((enlarged.scale / 0.012) * 100)}%`,
+  );
+  await zoomControls.getByRole("button", { name: "Reduzir zoom" }).click();
+  expect((await view()).scale).toBeCloseTo(initialView.scale, 6);
+  await expect(
+    roofTools.getByRole("button", { name: "Selecionar", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    roofTools.getByRole("button", { name: "Criar telhado", exact: true }),
+  ).toBeVisible();
+  await expect(
+    roofTools.getByLabel("Paredes e laje de referência"),
+  ).toBeChecked();
+  expect(
+    (await roofTools.boundingBox())!.y +
+      (await roofTools.boundingBox())!.height,
+  ).toBeLessThanOrEqual((await canvas.boundingBox())!.y);
+  const grid = await canvas.evaluate((node) => {
+    const svg = node as SVGSVGElement;
+    const step = Number(svg.querySelector("pattern")!.getAttribute("width"));
+    return {
+      spacing: step * svg.getScreenCTM()!.a,
+      background: getComputedStyle(svg.parentElement!).backgroundColor,
+    };
+  });
+  expect(grid.spacing).toBeGreaterThanOrEqual(9);
+  expect(grid.background).toBe("rgb(248, 250, 245)");
+  const panel = page.getByRole("complementary", {
+    name: "Propriedades do telhado",
+    exact: true,
+  });
+  await panel.getByLabel("Telhado selecionado").selectOption({ index: 1 });
+  await expect(
+    panel.getByRole("region", { name: "Identificação e base" }),
+  ).toBeVisible();
+  await expect(
+    panel.getByRole("region", { name: "Geometria do telhado" }),
+  ).toBeVisible();
+  const width = (await panel.boundingBox())!.width;
+  await page.screenshot({ path: ".tools/roof-camera/layout-selected.png" });
+  await panel.getByRole("button", { name: "Recolher propriedades" }).click();
+  await expect(panel).toBeHidden();
+  await page.getByRole("button", { name: "Propriedades", exact: true }).click();
+  await expect(panel.getByLabel("Nome do telhado")).toHaveValue("Casa");
+  await page.getByRole("button", { name: "Planta", exact: true }).click();
+  await expect(roofTools).toHaveCount(0);
+  expect(
+    (await page
+      .getByRole("complementary", { name: "Propriedades", exact: true })
+      .boundingBox())!.width,
+  ).toBe(width);
+  await page.getByRole("button", { name: "Telhado", exact: true }).click();
+  await expect(panel.getByLabel("Nome do telhado")).toHaveValue("Casa");
+  await page.setViewportSize({ width: 900, height: 680 });
+  await panel
+    .getByRole("region", { name: "Prévia de perfil" })
+    .scrollIntoViewIfNeeded();
+  expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+  await expect(
+    page
+      .getByRole("group", { name: "Zoom dos telhados" })
+      .getByRole("button", { name: "Enquadrar", exact: true }),
+  ).toBeVisible();
+  const zoomBox = (await zoomControls.boundingBox())!;
+  const canvasBox = (await canvas.boundingBox())!;
+  expect(zoomBox.x + zoomBox.width).toBeLessThanOrEqual(
+    canvasBox.x + canvasBox.width,
+  );
+  expect(zoomBox.y + zoomBox.height).toBeLessThanOrEqual(
+    canvasBox.y + canvasBox.height,
+  );
+  expect(zoomBox.y).toBeGreaterThan(canvasBox.y + canvasBox.height / 2);
+  const controls = await roofTools.locator(":scope > *").evaluateAll((nodes) =>
+    nodes.map((el) => {
+      const r = el.getBoundingClientRect();
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+    }),
+  );
+  for (let i = 0; i < controls.length; i++) {
+    expect(controls[i].left).toBeGreaterThanOrEqual(0);
+    for (let j = i + 1; j < controls.length; j++) {
+      const a = controls[i],
+        b = controls[j];
+      expect(
+        a.right <= b.left ||
+          b.right <= a.left ||
+          a.bottom <= b.top ||
+          b.bottom <= a.top,
+      ).toBe(true);
+    }
+  }
+  await page.screenshot({ path: ".tools/roof-camera/layout-narrow.png" });
+  expect(await snapshot(page)).toEqual(before);
+});
+test(
+  "T-046 nomes afastados das setas e proporcionais ao zoom dos ambientes",
+  { tag: "@interface" },
+  async ({ page }) => {
+    await load(page, true, {
+      kind: "shed",
+      orientation: "right",
+      x: -10000,
+      y: 10000,
+    });
+    await page.evaluate(() => document.fonts.ready);
+    const before = await snapshot(page);
+    const canvas = page.getByTestId("roof-canvas");
+    const labels = canvas.locator("[data-roof-label]");
+    const initial = await labels.evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const box = node.getBoundingClientRect();
+        const arrows = Array.from(
+          (node as SVGTextElement).ownerSVGElement!.querySelectorAll(
+            `[data-roof-id="${node.getAttribute("data-roof-label")}"] [data-roof-arrow]`,
+          ),
+        ).map((a) => a.getBoundingClientRect().top);
+        return {
+          width: box.width,
+          height: box.height,
+          bottom: box.bottom,
+          arrowTop: Math.min(...arrows),
+          family: getComputedStyle(node).fontFamily,
+          aboveRoofs: Array.from(
+            (node as SVGTextElement).ownerSVGElement!.querySelectorAll(
+              "[data-roof-id]",
+            ),
+          ).every((roof) =>
+            Boolean(
+              roof.compareDocumentPosition(node) &
+              Node.DOCUMENT_POSITION_FOLLOWING,
+            ),
+          ),
+          fontSize: Number(node.getAttribute("font-size")),
+          emPixels:
+            Number(node.getAttribute("font-size")) *
+            (node as SVGGraphicsElement).getScreenCTM()!.a,
+        };
+      }),
+    );
+    expect(initial).toHaveLength(2);
+    for (const item of initial) {
+      expect(item.bottom).toBeLessThan(item.arrowTop);
+      expect(item.family).toContain("IBM Plex Sans");
+      expect(item.aboveRoofs).toBe(true);
+      expect(item.fontSize).toBeCloseTo(16 / (0.012 * 0.61), 6);
+    }
+    await canvas.hover();
+    await page.mouse.wheel(0, -100);
+    await expect
+      .poll(async () =>
+        labels.first().evaluate((node) => node.getBoundingClientRect().width),
+      )
+      .toBeGreaterThan(initial[0].width);
+    const zoomed = await labels.evaluateAll((nodes) =>
+      nodes.map((node) => ({
+        width: node.getBoundingClientRect().width,
+        height: node.getBoundingClientRect().height,
+        emPixels:
+          Number(node.getAttribute("font-size")) *
+          (node as SVGGraphicsElement).getScreenCTM()!.a,
+        bottom: node.getBoundingClientRect().bottom,
+        arrowTop: Math.min(
+          ...Array.from(
+            (node as SVGTextElement).ownerSVGElement!.querySelectorAll(
+              `[data-roof-id="${node.getAttribute("data-roof-label")}"] [data-roof-arrow]`,
+            ),
+          ).map((a) => a.getBoundingClientRect().top),
+        ),
+      })),
+    );
+    for (let i = 0; i < zoomed.length; i++) {
+      expect(zoomed[i].width / initial[i].width).toBeCloseTo(1.1, 3);
+      // Glyph ink boxes are snapped by the font renderer; the em transform is exact.
+      expect(zoomed[i].emPixels / initial[i].emPixels).toBeCloseTo(1.1, 6);
+      expect(zoomed[i].height).toBeGreaterThan(initial[i].height);
+      expect(zoomed[i].bottom).toBeLessThan(zoomed[i].arrowTop);
+    }
+    await canvas.screenshot({ path: ".tools/roof-labels/labels.png" });
+    expect(await snapshot(page)).toEqual(before);
+  },
+);
+
+test(
+  "T-046 compartilha câmera entre Planta, Fiada e Telhado",
+  { tag: "@fluxo" },
+  async ({ page }) => {
+    await load(page, true);
+    const before = await snapshot(page);
+    async function view(roof: boolean) {
+      return page
+        .getByTestId(roof ? "roof-canvas" : "drawing")
+        .evaluate((node, isRoof) => {
+          if (isRoof) {
+            const svg = node as SVGSVGElement;
+            const box = svg.viewBox.baseVal;
+            return {
+              scale: svg.getScreenCTM()!.a,
+              centerX: box.x + box.width / 2,
+              centerY: box.y + box.height / 2,
+            };
+          }
+          const camera = JSON.parse(node.getAttribute("data-camera")!);
+          const box = node.getBoundingClientRect();
+          return {
+            scale: camera.scale as number,
+            centerX: (box.width / 2 - camera.x) / camera.scale,
+            centerY: (box.height / 2 - camera.y) / camera.scale,
+          };
+        }, roof);
+    }
+    async function same(
+      roof: boolean,
+      expected: Awaited<ReturnType<typeof view>>,
+    ) {
+      await expect
+        .poll(async () => {
+          const actual = await view(roof);
+          return Math.max(
+            Math.abs(actual.scale - expected.scale),
+            Math.abs(actual.centerX - expected.centerX),
+            Math.abs(actual.centerY - expected.centerY),
+          );
+        })
+        .toBeLessThan(0.01);
+    }
+    const original = await view(true);
+    await page.getByRole("button", { name: "Planta", exact: true }).click();
+    await same(false, original);
+    const plan = page.getByTestId("drawing");
+    await plan.hover();
+    await page.mouse.wheel(0, -120);
+    await expect
+      .poll(async () => (await view(false)).scale)
+      .toBeGreaterThan(original.scale);
+    let box = (await plan.boundingBox())!;
+    await page.mouse.move(box.x + 250, box.y + 220);
+    await page.mouse.down({ button: "middle" });
+    await page.mouse.move(box.x + 320, box.y + 185, { steps: 3 });
+    await page.mouse.up({ button: "middle" });
+    const fromPlan = await view(false);
+    await page.getByRole("button", { name: "Fiada", exact: true }).click();
+    await same(false, fromPlan);
+    await page.getByRole("button", { name: "Telhado", exact: true }).click();
+    await same(true, fromPlan);
+    const roof = page.getByTestId("roof-canvas");
+    await roof.hover();
+    await page.mouse.wheel(0, -120);
+    await expect
+      .poll(async () => (await view(true)).scale)
+      .toBeGreaterThan(fromPlan.scale);
+    box = (await roof.boundingBox())!;
+    await page.mouse.move(box.x + 250, box.y + 220);
+    await page.mouse.down({ button: "middle" });
+    await page.mouse.move(box.x + 290, box.y + 250, { steps: 3 });
+    await page.mouse.up({ button: "middle" });
+    const fromRoof = await view(true);
+    await page.getByRole("button", { name: "Planta", exact: true }).click();
+    await same(false, fromRoof);
+    await page.getByRole("button", { name: "Fiada", exact: true }).click();
+    await same(false, fromRoof);
+    await page.getByRole("button", { name: "Telhado", exact: true }).click();
+    await same(true, fromRoof);
+    await page.setViewportSize({ width: 1100, height: 760 });
+    await same(true, fromRoof);
+    expect(await snapshot(page)).toEqual(before);
+    await page.reload();
+    await page
+      .getByRole("button")
+      .filter({ hasText: "Telhados T-046 (cópia)" })
+      .click();
+    await same(false, fromRoof);
+    await page.getByRole("button", { name: "Telhado", exact: true }).click();
+    await same(true, fromRoof);
+  },
+);
+
+test(
+  "T-046 enquadrar inclui os nomes de telhados pequenos",
+  { tag: "@interface" },
+  async ({ page }) => {
+    await load(page, true, {
+      kind: "hip",
+      orientation: "auto",
+      width: 10000,
+      depth: 10000,
+      eaves: { left: 0, right: 0, top: 0, bottom: 0 },
+    });
+    const doc = (await snapshot(page)).doc;
+    await page
+      .getByLabel("Telhado selecionado", { exact: true })
+      .selectOption(doc.model.roofs[1].id);
+    await page.getByRole("button", { name: "Excluir", exact: true }).click();
+    await saved(page);
+    const before = await snapshot(page);
+    await page.getByRole("button", { name: "Enquadrar", exact: true }).click();
+    const canvas = page.getByTestId("roof-canvas");
+    const label = canvas.locator("[data-roof-label]");
+    await expect(label).toHaveCount(1);
+    const inside = await label.evaluate((node) => {
+      const box = node.getBoundingClientRect(),
+        viewport = (
+          node as SVGTextElement
+        ).ownerSVGElement!.getBoundingClientRect();
+      return (
+        box.left >= viewport.left &&
+        box.right <= viewport.right &&
+        box.top >= viewport.top &&
+        box.bottom <= viewport.bottom
+      );
+    });
+    expect(inside).toBe(true);
+    expect(await snapshot(page)).toEqual(before);
+  },
+);
+
 test("T-046 revisão de alças de uma água e precisão após giro @fluxo", async ({
   page,
 }) => {

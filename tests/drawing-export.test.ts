@@ -8,8 +8,59 @@ import { floorView, generate } from "../src/domain/composition";
 import { relevantCourses } from "../src/domain/relevant-courses";
 import {
   preparePages,
+  fitDrawing,
+  scaleDescription,
   type ExportOptions,
 } from "../src/app/drawing-export/pages";
+
+it("Máxima usa escala independente por desenho, centraliza e ocupa a área útil", () => {
+  const area = { x: 40, y: 150, width: 800, height: 500 };
+  const wide = fitDrawing(
+    { x: -20000, y: 30000, width: 100000, height: 10000 },
+    area,
+    "maximum",
+  );
+  const tall = fitDrawing(
+    { x: 100, y: -40000, width: 10000, height: 100000 },
+    area,
+    "maximum",
+  );
+  for (const view of [wide, tall]) {
+    expect(
+      view.x + (view.bounds.x + view.bounds.width / 2) * view.scale,
+    ).toBeCloseTo(area.x + area.width / 2);
+    expect(
+      view.y + (view.bounds.y + view.bounds.height / 2) * view.scale,
+    ).toBeCloseTo(area.y + area.height / 2);
+    expect(view.bounds.width * view.scale).toBeLessThanOrEqual(
+      area.width + 1e-6,
+    );
+    expect(view.bounds.height * view.scale).toBeLessThanOrEqual(
+      area.height + 1e-6,
+    );
+  }
+  expect(wide.bounds.width * wide.scale).toBeCloseTo(area.width);
+  expect(tall.bounds.height * tall.scale).toBeCloseTo(area.height);
+  expect(wide.denominator).not.toBeCloseTo(tall.denominator);
+  expect(scaleDescription(wide.denominator, true)).toContain("Máxima");
+  expect(scaleDescription(20)).toBe("Escala 1:20");
+});
+
+it.each(["plan", "course", "both", "construction"] as const)(
+  "aceita Máxima para %s preservando as seleções",
+  (content) => {
+    const { doc, options } = fixture();
+    expect(() =>
+      preparePages(doc, {
+        ...options,
+        content,
+        planScale: "maximum",
+        courseScale: "maximum",
+        constructionScale: "maximum",
+      }),
+    ).not.toThrow();
+  },
+);
 
 function fixture() {
   const doc = createProject(

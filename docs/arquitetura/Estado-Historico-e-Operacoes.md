@@ -2,7 +2,7 @@
 
 ## Telhados — T-046
 
-Operação roof confirma intenção válida no pavimento ativo pelo fluxo normal de salvamento/histórico, sem invalidar ou recalcular composição de alvenaria. Rascunhos, câmera de Telhado, escolha de perfil/sentido e visibilidade das referências são sessão, fora da intenção. Aplicar confirma o conjunto do painel em uma operação; blur não escreve. Histórico e duplicação/exclusão de pavimento incluem telhados; cópias têm identidade própria e dados independentes. A guarda específica de transição do editor resolve rascunhos antes de navegação/seleção; não migra candidatos entre contextos. Falhas usam recuperação existente e não anunciam sucesso sem confirmação local válida.
+Operação roof confirma intenção válida no pavimento ativo pelo fluxo normal de salvamento/histórico, sem invalidar ou recalcular composição de alvenaria. Rascunhos, escolha de perfil/sentido e visibilidade das referências são sessão, fora da intenção. Centro/escala de Planta, Fiada e Telhado compartilham a preferência local por projeto, fora do documento, histórico e transporte. Aplicar confirma o conjunto do painel em uma operação; blur não escreve. Histórico e duplicação/exclusão de pavimento incluem telhados; cópias têm identidade própria e dados independentes. A guarda específica de transição do editor resolve rascunhos antes de navegação/seleção; não migra candidatos entre contextos. Falhas usam recuperação existente e não anunciam sucesso sem confirmação local válida.
 
 ## Consulta construtiva — T-045
 

@@ -1,52 +1,122 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { PDFDocument } from "pdf-lib";
-import { display } from "../../domain/project";
-import { wallConstruction } from "../../editor/wall-construction";
+import { display, type Wall } from "../../domain/project";
+import {
+  wallConstruction,
+  constructionElevationLabels,
+} from "../../editor/wall-construction";
 import {
   ConstructionGeometry,
   Miniature,
   LegendSample,
   constructionLegend,
+  constructionDimensions,
   type ConstructionPrintLabels,
 } from "../../editor/construction-drawing";
 import { wrapText } from "../../domain/text";
-import type { PreparedPages } from "./pages";
+import {
+  HIGH_DETAIL_SCALE,
+  scaleDescription,
+  type PreparedPages,
+  type ExportScale,
+} from "./pages";
 import type { ExportSnapshot, GeneratedDrawing } from "./pdf";
 
 const PX = 96 / 25.4,
   PT = 72 / 25.4;
 const layers = { masonry: true, fill: true, steel: true, labels: true };
+type Projection = ReturnType<typeof wallConstruction>;
+type ConstructionPageLayout = {
+  wall: Wall;
+  projection: Projection;
+  title: string;
+  heading: string[];
+  camera: { x: number; y: number; scale: number };
+  printLabels: ConstructionPrintLabels;
+  size: { width: number; height: number };
+  notes: string[];
+  wrap: (text: string, max?: number) => string[];
+  effectiveScale: number;
+  transform?: { x: number; y: number; scale: number };
+  fittedBounds?: { x: number; y: number; width: number; height: number };
+};
+
+function headingLines(
+  prepared: PreparedPages,
+  projection: Projection,
+  projectName: string,
+  description: string,
+  measure: (text: string) => number,
+) {
+  const { local, width } = prepared;
+  return [
+    projectName,
+    `${local.model.floors[0].name} · Cota ${display(local.model.floors[0].level)} cm · ${description}`,
+    `Paredes frontais: ${projection.sections
+      .filter((s) => !s.profile)
+      .map((s) => s.name)
+      .join(", ")}`,
+    `Perfis: ${
+      projection.sections
+        .filter((s) => s.profile)
+        .map((s) => s.name)
+        .join(", ") || "nenhum"
+    }`,
+  ].flatMap((text) => wrapText(text, (width - 20) * PX, measure));
+}
 
 /** Physical paper layout; no camera, selection or visibility state from the editor. */
 export function constructionPageLayout(
   prepared: PreparedPages,
   wallId: string,
+  scale: ExportScale,
+  measure: (text: string) => number,
+  projectName: string,
+): ConstructionPageLayout {
+  const wall = prepared.local.model.walls.find((w) => w.id === wallId)!;
+  const projection = wallConstruction(prepared.local, wall);
+  return scale === "maximum"
+    ? maximumConstructionLayout(
+        prepared,
+        wall,
+        projection,
+        measure,
+        projectName,
+      )
+    : fixedConstructionLayout(
+        prepared,
+        wall,
+        projection,
+        scale,
+        measure,
+        projectName,
+      );
+}
+
+function fixedConstructionLayout(
+  prepared: PreparedPages,
+  wall: Wall,
+  projection: Projection,
   scale: number,
   measure: (text: string) => number,
   projectName: string,
-) {
+): ConstructionPageLayout {
   const { local, width, height } = prepared;
-  const wall = local.model.walls.find((w) => w.id === wallId)!;
-  const projection = wallConstruction(local, wall);
   const fronts = projection.sections
     .filter((s) => !s.profile)
-    .map((s) => s.name);
-  const profiles = projection.sections
-    .filter((s) => s.profile)
     .map((s) => s.name);
   const title = fronts.join(", ");
   const pageWidth = width * PX,
     pageHeight = height * PX;
   const wrap = (text: string, max = pageWidth - 20 * PX) =>
     wrapText(text, max, measure);
-  const heading = [
-    ...wrap(projectName),
-    ...wrap(
-      `${local.model.floors[0].name} · Cota ${display(local.model.floors[0].level)} cm · Escala 1:${scale}`,
-    ),
-    ...wrap(`Paredes frontais: ${title}`),
-    ...wrap(`Perfis: ${profiles.join(", ") || "nenhum"}`),
-  ];
+  const heading = headingLines(
+    prepared,
+    projection,
+    projectName,
+    scaleDescription(scale),
+    measure,
+  );
   const top = 24 * PX + heading.length * 15;
   const s = (0.1 * PX) / scale;
   const elevationTexts = [
@@ -185,10 +255,160 @@ export function constructionPageLayout(
     title,
     heading,
     camera,
+    effectiveScale: scale,
     printLabels,
     size: { width: pageWidth, height: pageHeight - 74 * PX },
     notes: [...new Set(notes)],
     wrap,
+  };
+}
+
+function maximumConstructionLayout(
+  prepared: PreparedPages,
+  wall: Wall,
+  projection: Projection,
+  measure: (text: string) => number,
+  projectName: string,
+): ConstructionPageLayout {
+  const { local, width, height } = prepared;
+  // High-detail reference is independent of the final paper scale. SVG remains
+  // vector until the final, paper-sized raster; never allocate a giant bitmap.
+  const detailScale = Math.max(
+    HIGH_DETAIL_SCALE,
+    15 / local.project.base.height,
+    ...projection.openings.flatMap((o) => [
+      (measure(o.label) + 9) / (o.to - o.from),
+      22 / (o.top - o.bottom),
+    ]),
+  );
+  const dimensionTexts = constructionDimensions(projection);
+  const reference = {
+    ...prepared,
+    width: Math.max(
+      210,
+      (projection.span * detailScale +
+        Math.max(...dimensionTexts.map((v) => measure(v.text))) +
+        700) /
+        PX,
+    ),
+    height:
+      (projection.height * detailScale +
+        (projection.sections.length * 2 + dimensionTexts.length) * 24 +
+        700) /
+      PX,
+  };
+  const basis = fixedConstructionLayout(
+    reference,
+    wall,
+    projection,
+    (0.1 * PX) / detailScale,
+    measure,
+    projectName,
+  );
+  const { camera, printLabels } = basis;
+  let left = camera.x - measure(`F${projection.courses}`) - 12,
+    right = camera.x + projection.span * detailScale,
+    top = camera.y - projection.height * detailScale,
+    bottom = camera.y;
+  for (const e of projection.elements) {
+    const perpendicularClamp = e.kind === "clamp" && e.perpendicular;
+    left = Math.min(left, camera.x + e.from * detailScale - 8);
+    right = Math.max(
+      right,
+      camera.x +
+        (perpendicularClamp ? e.from : e.to) * detailScale +
+        (e.pending ? 20 : 8),
+    );
+    top = Math.min(top, camera.y - e.top * detailScale - 8);
+    // The perpendicular clamp is only a circle/X, not its nominal U and legs.
+    const visibleBottom = perpendicularClamp ? e.top : e.bottom;
+    bottom = Math.max(bottom, camera.y - visibleBottom * detailScale + 8);
+  }
+  for (const section of projection.sections) {
+    const position = printLabels.sections[section.wallId];
+    if (!position) continue;
+    const textWidth =
+      measure(`${section.name}${section.profile ? " · perfil" : ""}`) *
+        (section.profile ? 1 : 1.1) +
+      10;
+    left = Math.min(left, position.x - textWidth / 2);
+    right = Math.max(right, position.x + textWidth / 2);
+    top = Math.min(top, position.y - 13);
+    bottom = Math.max(bottom, position.y + 4);
+  }
+  for (const label of constructionElevationLabels(
+    dimensionTexts.map((v) => ({
+      anchor: camera.y - v.z * detailScale - printLabels.top,
+      text: v.text,
+    })),
+    printLabels.bottom - printLabels.top,
+  )) {
+    right = Math.max(
+      right,
+      camera.x + projection.span * detailScale + 16 + measure(label.text),
+    );
+    top = Math.min(top, label.y + printLabels.top - 13);
+    bottom = Math.max(bottom, label.y + printLabels.top + 4);
+  }
+  const box = {
+    x: left - 8,
+    y: top - 8,
+    width: right - left + 16,
+    height: bottom - top + 16,
+  };
+  let heading = headingLines(
+    prepared,
+    projection,
+    projectName,
+    scaleDescription(20, true),
+    measure,
+  );
+  let ratio = 1,
+    areaTop = 0,
+    availableHeight = 0,
+    effectiveScale = 20;
+  // Only wrapping of the scale caption can affect the reserved header height.
+  let reservedLines = heading.length;
+  for (let i = 0; i < 8; i++) {
+    reservedLines = Math.max(reservedLines, heading.length);
+    areaTop = 24 * PX + reservedLines * 15;
+    availableHeight = (height - 74) * PX - areaTop;
+    if (availableHeight <= 0)
+      throw new Error(
+        "A identificação não cabe na folha. Escolha outro papel ou revise os nomes.",
+      );
+    ratio = Math.min(
+      ((width - 20) * PX) / box.width,
+      availableHeight / box.height,
+    );
+    effectiveScale = (0.1 * PX) / (detailScale * ratio);
+    const next = headingLines(
+      prepared,
+      projection,
+      projectName,
+      scaleDescription(effectiveScale, true),
+      measure,
+    );
+    heading = next;
+    if (next.length <= reservedLines) break;
+  }
+  const fittedBounds = {
+    x: 10 * PX + ((width - 20) * PX - box.width * ratio) / 2,
+    y: areaTop + (availableHeight - box.height * ratio) / 2,
+    width: box.width * ratio,
+    height: box.height * ratio,
+  };
+  return {
+    ...basis,
+    heading,
+    effectiveScale,
+    wrap: (text, max = (width - 20) * PX) => wrapText(text, max, measure),
+    transform: {
+      x: fittedBounds.x - box.x * ratio,
+      y: fittedBounds.y - box.y * ratio,
+      scale: ratio,
+    },
+    fittedBounds,
   };
 }
 
@@ -317,18 +537,26 @@ export async function generateConstructionPdf(
                 {line}
               </text>
             ))}
-            <ConstructionGeometry
-              doc={local}
-              wall={view.wall}
-              layers={layers}
-              course={0}
-              selected={null}
-              flipped={false}
-              projection={view.projection}
-              camera={view.camera}
-              size={view.size}
-              printLabels={view.printLabels}
-            />
+            <g
+              transform={
+                view.transform
+                  ? `translate(${view.transform.x} ${view.transform.y}) scale(${view.transform.scale})`
+                  : undefined
+              }
+            >
+              <ConstructionGeometry
+                doc={local}
+                wall={view.wall}
+                layers={layers}
+                course={0}
+                selected={null}
+                flipped={false}
+                projection={view.projection}
+                camera={view.camera}
+                size={view.size}
+                printLabels={view.printLabels}
+              />
+            </g>
             <g
               transform={`translate(${10 * PX} ${(height - 69) * PX}) scale(0.7)`}
             >

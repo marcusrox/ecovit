@@ -5,6 +5,7 @@ import {
   constructionChains,
   preparePages,
   type ExportOptions,
+  HIGH_DETAIL_SCALE,
 } from "../src/app/drawing-export/pages";
 import { constructionPageLayout } from "../src/app/drawing-export/construction-pdf";
 import { constructionSections } from "../src/editor/wall-construction";
@@ -54,6 +55,110 @@ function fixture() {
 }
 
 describe("T-047 preparação das vistas", () => {
+  it("Máxima enquadra somente o símbolo do grampo perpendicular, sem reservar sua perna oculta", () => {
+    const { doc, options } = fixture();
+    const clamp = {
+      id: "perpendicular-pending",
+      course: 5,
+      top: 3500,
+      a: { x: 10000, y: 0 },
+      b: { x: 10000, y: 1250 },
+      diameter: 63,
+      length: 10000,
+      leg: 3500,
+      origins: [],
+      wallIds: [doc.model.walls[1].id, doc.model.walls[3].id],
+      pending: "Descida insuficiente",
+    };
+    doc.generated!.floors[0].clamps = [clamp];
+    const p = preparePages(doc, {
+      ...options,
+      paper: "A4",
+      landscape: false,
+      constructionScale: "maximum",
+    });
+    const short = constructionPageLayout(
+      p,
+      p.constructions[0],
+      "maximum",
+      (s) => s.length * 5,
+      doc.project.name,
+    );
+    doc.generated!.floors[0].clamps = [
+      { ...clamp, leg: 1_000_000, length: 2_001_250 },
+    ];
+    const q = preparePages(doc, {
+      ...options,
+      paper: "A4",
+      landscape: false,
+      constructionScale: "maximum",
+    });
+    const long = constructionPageLayout(
+      q,
+      q.constructions[0],
+      "maximum",
+      (s) => s.length * 5,
+      doc.project.name,
+    );
+    expect(
+      long.projection.elements.find((e) => e.id.includes(clamp.id))
+        ?.perpendicular,
+    ).toBe(true);
+    expect(long.effectiveScale).toBeCloseTo(short.effectiveScale, 6);
+    expect(long.fittedBounds).toEqual(short.fittedBounds);
+  });
+  it("Máxima centraliza cada vista, preserva alto detalhe e permite escalas diferentes", () => {
+    const { doc, options, wall } = fixture();
+    doc.model.walls.push(wall(0, 40000, 100000, 40000, 7000));
+    doc.generated = generate(doc);
+    const before = JSON.stringify(doc);
+    const prepared = preparePages(doc, {
+      ...options,
+      paper: "A4",
+      landscape: true,
+      constructionScale: "maximum",
+    });
+    const layouts = prepared.constructions.map((id) =>
+      constructionPageLayout(
+        prepared,
+        id,
+        "maximum",
+        (s) => s.length * 5,
+        doc.project.name,
+      ),
+    );
+    expect(new Set(layouts.map((v) => v.effectiveScale)).size).toBeGreaterThan(
+      1,
+    );
+    for (const view of layouts) {
+      const box = view.fittedBounds!;
+      const top = (24 * 96) / 25.4 + view.heading.length * 15;
+      const bottom = ((prepared.height - 74) * 96) / 25.4;
+      expect(view.camera.scale).toBeGreaterThanOrEqual(HIGH_DETAIL_SCALE);
+      expect(view.heading.join(" ")).toContain("Máxima");
+      expect(view.heading.join(" ")).toContain("Escala aprox.");
+      expect(box.x + box.width / 2).toBeCloseTo(
+        (prepared.width * 96) / 25.4 / 2,
+        5,
+      );
+      expect(box.y + box.height / 2).toBeCloseTo((top + bottom) / 2, 5);
+      expect(box.width).toBeLessThanOrEqual(
+        ((prepared.width - 20) * 96) / 25.4 + 1e-6,
+      );
+      expect(box.height).toBeLessThanOrEqual(bottom - top + 1e-6);
+      expect(
+        Math.max(
+          box.width / (((prepared.width - 20) * 96) / 25.4),
+          box.height / (bottom - top),
+        ),
+      ).toBeCloseTo(1, 6);
+      expect(view.effectiveScale).toBeCloseTo(
+        (0.1 * 96) / 25.4 / (view.camera.scale * view.transform!.scale),
+        6,
+      );
+    }
+    expect(JSON.stringify(doc)).toBe(before);
+  });
   it("aproxima rótulos dos topos individuais, inclusive da parede frontal mais baixa", () => {
     const { doc, options } = fixture();
     const prepared = preparePages(doc, options);

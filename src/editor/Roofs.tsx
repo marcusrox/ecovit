@@ -1,5 +1,7 @@
+import { createPortal } from "react-dom";
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -28,6 +30,39 @@ import { usePendingEditorEdit } from "./pending-edit";
 import { Icon } from "../ui/Icon";
 import ui from "../ui/App.module.css";
 import styles from "./Roofs.module.css";
+import {
+  DRAWING_FONT_FAMILY,
+  LABEL_REFERENCE_SCALE,
+  labelFont,
+  labelFontSize,
+  labelSpacing,
+} from "./label-font";
+import { useProjectCamera } from "./useProjectCamera";
+
+function roofDrawing(r: Roof) {
+  const faces = roofFaces(r);
+  const arrows = faces.map((f) => {
+    const x = f.points.reduce((a, p) => a + p.x, 0) / f.points.length;
+    const y = f.points.reduce((a, p) => a + p.y, 0) / f.points.length;
+    const n = Math.hypot(f.a, f.b),
+      len = Math.min(r.width, r.depth) / 8;
+    const dx = (-f.a / n) * len,
+      dy = (-f.b / n) * len;
+    const tip = { x: x + dx, y: y + dy };
+    const head = [
+      { x: tip.x - dx / 3 - dy / 4, y: tip.y - dy / 3 + dx / 4 },
+      tip,
+      { x: tip.x - dx / 3 + dy / 4, y: tip.y - dy / 3 - dx / 4 },
+    ];
+    return { side: f.side, x, y, tip, head };
+  });
+  const titleY =
+    Math.min(
+      r.y + r.depth / 2,
+      ...arrows.flatMap((a) => [a.y, ...a.head.map((p) => p.y)]),
+    ) - labelSpacing(18, 1);
+  return { roof: r, faces, arrows, titleY };
+}
 
 type Form = {
   id: string;
@@ -215,7 +250,7 @@ type Gesture =
     }
   | { kind: "pan"; start: Point; x: number; y: number };
 
-export function RoofEditor() {
+export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
   const s = useStore(),
     doc = s.doc!,
     floor = doc.model.floors.find((f) => f.id === s.activeFloorId)!;
@@ -226,8 +261,17 @@ export function RoofEditor() {
   const [creating, setCreating] = useState(false),
     [first, setFirst] = useState<Point | null>(null),
     [cursor, setCursor] = useState<Point | null>(null);
-  const [camera, setCamera] = useState({ x: 120, y: 100, scale: 0.012 }),
-    [size, setSize] = useState({ width: 900, height: 700 });
+  const [panning, setPanning] = useState(false);
+  const {
+    camera,
+    setCamera,
+    size,
+    resize,
+    error: viewError,
+  } = useProjectCamera(doc.project.id, panning, active);
+  const gridStep =
+    doc.project.base.width *
+    Math.max(1, Math.ceil(9 / (doc.project.base.width * camera.scale)));
   const [references, setReferences] = useState(true),
     [axis, setAxis] = useState<"x" | "y">("x"),
     [inverted, setInverted] = useState(false);
@@ -261,6 +305,7 @@ export function RoofEditor() {
     setCreating(false);
     setMessage("");
     gesture.current = null;
+    setPanning(false);
   }
   function select(id: string | null) {
     setSelected(id);
@@ -332,21 +377,29 @@ export function RoofEditor() {
       setSending(false);
     }
   }
+  useLayoutEffect(() => {
+    if (active && host.current)
+      resize({
+        width: host.current.clientWidth,
+        height: host.current.clientHeight,
+      });
+  }, [active, resize]);
   useEffect(() => {
     const observer = new ResizeObserver((entries) => {
       const r = entries[0].contentRect;
       if (r.width > 0 && r.height > 0)
-        setSize({ width: r.width, height: r.height });
+        resize({ width: r.width, height: r.height });
     });
     if (host.current) observer.observe(host.current);
     return () => observer.disconnect();
-  }, []);
+  }, [resize]);
   useEffect(
     () =>
       registerRoofTransition((action) => {
         if (!current.current.active) return false;
         const pendingGesture = gesture.current;
         gesture.current = null;
+        setPanning(false);
         setFirst(null);
         setCursor(null);
         const f =
@@ -380,6 +433,7 @@ export function RoofEditor() {
           if (gesture.current.kind !== "pan")
             setForm(gesture.current.draftBefore);
           gesture.current = null;
+          setPanning(false);
         } else if (first) {
           setFirst(null);
           setCursor(null);
@@ -396,6 +450,7 @@ export function RoofEditor() {
       const g = gesture.current;
       if (g && g.kind !== "pan") setForm(g.draftBefore);
       gesture.current = null;
+      setPanning(false);
     }
     window.addEventListener("keydown", key);
     window.addEventListener("beforeunload", leave);
@@ -427,6 +482,7 @@ export function RoofEditor() {
       setFirst(null);
       setCursor(null);
       gesture.current = null;
+      setPanning(false);
     }
   }, [floor.id, active, original, dirty, form]);
 
@@ -449,6 +505,7 @@ export function RoofEditor() {
     e.preventDefault();
     if (e.button === 1 || e.button === 2) {
       e.preventDefault();
+      setPanning(true);
       gesture.current = {
         kind: "pan",
         start: { x: e.clientX, y: e.clientY },
@@ -561,6 +618,7 @@ export function RoofEditor() {
   async function finish() {
     const g = gesture.current;
     gesture.current = null;
+    setPanning(false);
     if (g?.kind === "move" && !g.moved) {
       chooseAt(g.start);
       return;
@@ -573,9 +631,37 @@ export function RoofEditor() {
       setCreating(true);
     });
   }
+  function zoom(factor: number) {
+    setCamera((c) => {
+      const scale = Math.max(0.000001, Math.min(0.12, c.scale * factor));
+      const x = size.width / 2,
+        y = size.height / 2;
+      return {
+        scale,
+        x: x - ((x - c.x) * scale) / c.scale,
+        y: y - ((y - c.y) * scale) / c.scale,
+      };
+    });
+  }
   function frame() {
+    const metrics = document.createElement("canvas").getContext("2d")!;
+    metrics.font = labelFont(16, LABEL_REFERENCE_SCALE);
     const list = roofs.length
-      ? roofs.map(roofBounds)
+      ? roofs.flatMap((r) => {
+          const { titleY } = roofDrawing(r);
+          const width =
+            metrics.measureText(r.name).width / LABEL_REFERENCE_SCALE;
+          const height = labelSpacing(18, 1);
+          return [
+            roofBounds(r),
+            {
+              x: r.x + r.width / 2 - width / 2,
+              y: titleY - height / 2,
+              width,
+              height,
+            },
+          ];
+        })
       : doc.model.walls
           .filter((w) => w.floorId === floor.id)
           .map((w) => bounds(w, doc.project.base.width));
@@ -603,13 +689,14 @@ export function RoofEditor() {
   }
   const visible = roofs.filter((r) => r.id !== form?.id);
   if (parsed?.roof) visible.push(parsed.roof);
+  const roofDrawings = visible.map(roofDrawing);
   const errors = parsed?.errors ?? {};
   function field(
     key: "name" | "width" | "depth" | "height" | "pitch",
     label: string,
   ) {
     return (
-      <label>
+      <label className={ui.field}>
         {label}
         <input
           aria-label={label}
@@ -634,39 +721,53 @@ export function RoofEditor() {
       style={{ display: active ? undefined : "none" }}
       inert={!active}
     >
+      {active &&
+        toolbar &&
+        createPortal(
+          <div
+            className={styles.toolbar}
+            role="group"
+            aria-label="Ferramentas de telhado"
+          >
+            <button
+              className={`${ui.iconText} ${ui.toolButton} ${!creating ? ui.active : ""}`}
+              aria-label="Selecionar"
+              title="Selecionar"
+              data-tooltip="Selecionar"
+              onClick={() =>
+                request(() => {
+                  clear();
+                })
+              }
+              aria-pressed={!creating}
+            >
+              <Icon name="select" />
+              <span className={ui.toolButtonLabel}>Selecionar</span>
+            </button>
+            <button
+              className={`${ui.iconText} ${ui.toolButton} ${creating ? ui.active : ""}`}
+              aria-label="Criar telhado"
+              title="Criar telhado"
+              data-tooltip="Criar telhado"
+              disabled={blocked}
+              onClick={newRoof}
+              aria-pressed={creating}
+            >
+              <Icon name="roof" />
+              <span className={ui.toolButtonLabel}>Criar telhado</span>
+            </button>
+            <label>
+              <input
+                type="checkbox"
+                checked={references}
+                onChange={(e) => setReferences(e.target.checked)}
+              />
+              Paredes e laje de referência
+            </label>
+          </div>,
+          toolbar,
+        )}
       <div className={styles.canvasArea} ref={host}>
-        <div className={styles.toolbar}>
-          <button
-            className={ui.iconText}
-            onClick={() =>
-              request(() => {
-                clear();
-              })
-            }
-            aria-pressed={!creating}
-          >
-            <Icon name="select" />
-            Selecionar
-          </button>
-          <button
-            className={ui.iconText}
-            disabled={blocked}
-            onClick={newRoof}
-            aria-pressed={creating}
-          >
-            <Icon name="roof" />
-            Criar telhado
-          </button>
-          <button onClick={frame}>Enquadrar telhados</button>
-          <label>
-            <input
-              type="checkbox"
-              checked={references}
-              onChange={(e) => setReferences(e.target.checked)}
-            />
-            Paredes e laje de referência
-          </label>
-        </div>
         <svg
           ref={svg}
           className={styles.canvas}
@@ -682,6 +783,7 @@ export function RoofEditor() {
             const g = gesture.current;
             if (g && g.kind !== "pan") setForm(g.draftBefore);
             gesture.current = null;
+            setPanning(false);
           }}
           onWheel={(e) => {
             const rect = e.currentTarget.getBoundingClientRect(),
@@ -703,15 +805,15 @@ export function RoofEditor() {
           <defs>
             <pattern
               id="roof-grid"
-              width={doc.project.base.width}
-              height={doc.project.base.width}
+              width={gridStep}
+              height={gridStep}
               patternUnits="userSpaceOnUse"
             >
               <path
-                d={`M ${doc.project.base.width} 0 L 0 0 0 ${doc.project.base.width}`}
+                d={`M ${gridStep} 0 L 0 0 0 ${gridStep}`}
                 fill="none"
-                stroke="#dce4db"
-                strokeWidth={0.5 / camera.scale}
+                stroke="#e6eae3"
+                strokeWidth={1 / camera.scale}
               />
             </pattern>
           </defs>
@@ -722,6 +824,24 @@ export function RoofEditor() {
             height={size.height / camera.scale}
             fill="url(#roof-grid)"
           />
+          <g
+            stroke="#c3cec5"
+            strokeWidth={1 / camera.scale}
+            pointerEvents="none"
+          >
+            <line
+              x1={0}
+              x2={0}
+              y1={-camera.y / camera.scale}
+              y2={(size.height - camera.y) / camera.scale}
+            />
+            <line
+              y1={0}
+              y2={0}
+              x1={-camera.x / camera.scale}
+              x2={(size.width - camera.x) / camera.scale}
+            />
+          </g>
           {references && (
             <g opacity=".3" pointerEvents="none">
               {doc.model.slabs
@@ -751,9 +871,8 @@ export function RoofEditor() {
                 ))}
             </g>
           )}
-          {visible.map((r) => {
-            const selectedHere = form?.id === r.id,
-              faces = roofFaces(r);
+          {roofDrawings.map(({ roof: r, faces, arrows }) => {
+            const selectedHere = form?.id === r.id;
             return (
               <g key={r.id} data-roof-id={r.id}>
                 {faces.map((f) => (
@@ -784,44 +903,22 @@ export function RoofEditor() {
                   strokeWidth={1 / camera.scale}
                   pointerEvents="none"
                 />
-                <text
-                  x={r.x + r.width / 2}
-                  y={r.y + r.depth / 2}
-                  textAnchor="middle"
-                  fontSize={13 / camera.scale}
-                  fill="#223e30"
-                  pointerEvents="none"
-                >
-                  {r.name}
-                </text>
-                {faces.map((f) => {
-                  const x =
-                      f.points.reduce((a, p) => a + p.x, 0) / f.points.length,
-                    y = f.points.reduce((a, p) => a + p.y, 0) / f.points.length;
-                  const dx = -f.a,
-                    dy = -f.b,
-                    n = Math.hypot(dx, dy),
-                    len = Math.min(r.width, r.depth) / 8;
-                  return (
-                    <g
-                      key={f.side}
-                      pointerEvents="none"
-                      stroke="#4a3227"
-                      strokeWidth={1.5 / camera.scale}
-                    >
-                      <line
-                        x1={x}
-                        y1={y}
-                        x2={x + (dx / n) * len}
-                        y2={y + (dy / n) * len}
-                      />
-                      <path
-                        d={`M${x + (dx / n) * len - ((dx / n) * len) / 3 - ((dy / n) * len) / 4},${y + (dy / n) * len - ((dy / n) * len) / 3 + ((dx / n) * len) / 4} L${x + (dx / n) * len},${y + (dy / n) * len} L${x + (dx / n) * len - ((dx / n) * len) / 3 + ((dy / n) * len) / 4},${y + (dy / n) * len - ((dy / n) * len) / 3 - ((dx / n) * len) / 4}`}
-                        fill="none"
-                      />
-                    </g>
-                  );
-                })}
+
+                {arrows.map((a) => (
+                  <g
+                    key={a.side}
+                    data-roof-arrow={a.side}
+                    pointerEvents="none"
+                    stroke="#4a3227"
+                    strokeWidth={1.5 / camera.scale}
+                  >
+                    <line x1={a.x} y1={a.y} x2={a.tip.x} y2={a.tip.y} />
+                    <path
+                      d={`M${a.head.map((p) => `${p.x},${p.y}`).join("L")}`}
+                      fill="none"
+                    />
+                  </g>
+                ))}
                 {selectedHere &&
                   !blocked &&
                   !dirty &&
@@ -855,6 +952,25 @@ export function RoofEditor() {
               </g>
             );
           })}
+          <g pointerEvents="none">
+            {roofDrawings.map(({ roof: r, titleY }) => (
+              <text
+                key={r.id}
+                data-roof-label={r.id}
+                x={r.x + r.width / 2}
+                y={titleY}
+                textAnchor="middle"
+                dominantBaseline="middle"
+                fontFamily={DRAWING_FONT_FAMILY}
+                fontSize={labelFontSize(16, 1)}
+                fontWeight="400"
+                fill="#203b2b"
+                pointerEvents="none"
+              >
+                {r.name}
+              </text>
+            ))}
+          </g>
           {form && !parsed?.roof && (
             <rect
               x={form.x}
@@ -946,312 +1062,424 @@ export function RoofEditor() {
             </g>
           )}
         </svg>
-        <p className={styles.hint} role="status">
-          {creating && !form
-            ? first
-              ? "Marque o canto oposto da base."
-              : "Marque o primeiro canto da base."
-            : snapped
-              ? "Encaixe na parede"
-              : "Base tracejada · cobertura preenchida · roda: zoom · botão do meio/direito: deslocar"}
-        </p>
-      </div>
-      <aside className={styles.panel} aria-label="Propriedades do telhado">
-        <h2>Telhados · {floor.name}</h2>
-        <label>
-          Telhado selecionado
-          <select
-            aria-label="Telhado selecionado"
-            value={selected ?? ""}
-            onChange={(e) => {
-              const id = e.target.value || null;
-              request(() => select(id));
-            }}
-          >
-            <option value="">Selecione</option>
-            {roofs.map((r, i) => (
-              <option key={r.id} value={r.id}>
-                {r.name} · {i + 1}
-              </option>
-            ))}
-          </select>
-        </label>
-        {!form && (
-          <p>
-            {creating
-              ? "Delimite uma base retangular no desenho."
-              : "Selecione um telhado ou crie uma base retangular. Telhados sobrepostos permanecem independentes."}
+        <div className={`${ui.canvasBottom} ${styles.bottom}`}>
+          <p className={styles.hint} role="status">
+            {[
+              viewError,
+              creating && !form
+                ? first
+                  ? "Marque o canto oposto da base."
+                  : "Marque o primeiro canto da base."
+                : snapped
+                  ? "Encaixe na parede"
+                  : "",
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </p>
-        )}
-        {form && (
-          <>
-            <h3>{original ? "Editar telhado" : "Novo telhado"}</h3>
-            {field("name", "Nome do telhado")}
-            <div className={styles.fields}>
-              {field("width", "Comprimento da base (cm)")}
-              {field("depth", "Largura da base (cm)")}
-            </div>
-            <small>
-              Canto de referência marcado no desenho: {display(form.x)},{" "}
-              {display(form.y)} cm.
-            </small>
-            <label>
-              Tipo de telhado
-              <select
-                aria-label="Tipo de telhado"
-                value={form.kind}
-                disabled={blocked}
-                aria-invalid={!!errors.kind}
-                aria-describedby={errors.kind ? "roof-kind-error" : undefined}
-                onChange={(e) => {
-                  const kind = e.target.value as Form["kind"];
-                  update({ kind, orientation: kind === "hip" ? "auto" : "" });
-                }}
+          <div className={ui.zoom} role="group" aria-label="Zoom dos telhados">
+            <button
+              disabled={s.busy}
+              className={ui.iconButton}
+              title="Reduzir zoom"
+              aria-label="Reduzir zoom"
+              data-tooltip="Reduzir zoom"
+              onClick={() => zoom(1 / 1.2)}
+            >
+              <Icon name="minus" />
+            </button>
+            <span>{Math.round((camera.scale / 0.012) * 100)}%</span>
+            <button
+              disabled={s.busy}
+              className={ui.iconButton}
+              title="Ampliar zoom"
+              aria-label="Ampliar zoom"
+              data-tooltip="Ampliar zoom"
+              onClick={() => zoom(1.2)}
+            >
+              <Icon name="plus" />
+            </button>
+            <button disabled={s.busy} className={ui.iconText} onClick={frame}>
+              <Icon name="fit" /> Enquadrar
+            </button>
+          </div>
+        </div>
+      </div>
+      {s.propertiesCollapsed ? (
+        <button
+          className={`${ui.reopen} ${ui.iconText}`}
+          onClick={() => s.setPropertiesCollapsed(false)}
+        >
+          Propriedades <Icon name="left" />
+        </button>
+      ) : (
+        <aside
+          className={`${ui.properties} ${styles.panel}`}
+          aria-label="Propriedades do telhado"
+        >
+          <div className={ui.panelTitle}>
+            <span>PROPRIEDADES DO TELHADO</span>
+            <button
+              className={ui.iconButton}
+              aria-label="Recolher propriedades"
+              title="Recolher propriedades"
+              data-tooltip="Recolher propriedades"
+              onClick={() => s.setPropertiesCollapsed(true)}
+            >
+              <Icon name="right" />
+            </button>
+          </div>
+          <h2>
+            {form ? (original ? original.name : "Novo telhado") : "Telhados"}
+          </h2>
+          <p className={ui.muted}>{floor.name}</p>
+          <label className={ui.field}>
+            Telhado selecionado
+            <select
+              aria-label="Telhado selecionado"
+              value={selected ?? ""}
+              onChange={(e) => {
+                const id = e.target.value || null;
+                request(() => select(id));
+              }}
+            >
+              <option value="">Selecione</option>
+              {roofs.map((r, i) => (
+                <option key={r.id} value={r.id}>
+                  {r.name} · {i + 1}
+                </option>
+              ))}
+            </select>
+          </label>
+          {!form && (
+            <p>
+              {creating
+                ? "Delimite uma base retangular no desenho."
+                : "Selecione um telhado ou crie uma base retangular. Telhados sobrepostos permanecem independentes."}
+            </p>
+          )}
+          {form && (
+            <>
+              <section
+                className={ui.propertyGroup}
+                aria-label="Identificação e base"
               >
-                <option value="">Escolha o tipo</option>
-                <option value="shed">1 água</option>
-                <option value="gable">2 águas</option>
-                <option value="hip">4 águas</option>
-              </select>
-              {errors.kind && (
-                <span id="roof-kind-error" className={styles.error}>
-                  {errors.kind}
-                </span>
-              )}
-            </label>
-            {form.kind === "shed" && (
-              <fieldset disabled={blocked}>
-                <legend>Lado baixo — escolha na planta ou aqui</legend>
-                <div className={styles.actions}>
-                  {roofSides.map((side) => (
-                    <button
-                      key={side}
-                      aria-pressed={form.orientation === side}
-                      onClick={() => update({ orientation: side })}
-                    >
-                      {roofSideNames[side]}
-                    </button>
-                  ))}
+                <h3>Identificação e base</h3>
+                {field("name", "Nome do telhado")}
+                <div className={styles.fields}>
+                  {field("width", "Comprimento da base (cm)")}
+                  {field("depth", "Largura da base (cm)")}
                 </div>
-              </fieldset>
-            )}
-            {form.kind === "gable" && (
-              <label>
-                Direção da cumeeira
-                <select
-                  aria-label="Direção da cumeeira"
-                  value={form.orientation}
-                  disabled={blocked}
-                  aria-invalid={!!errors.orientation}
-                  onChange={(e) =>
-                    update({
-                      orientation: e.target.value as Form["orientation"],
-                    })
-                  }
-                >
-                  <option value="">Escolha a direção</option>
-                  <option value="x">Horizontal (X)</option>
-                  <option value="y">Vertical (Y)</option>
-                </select>
-              </label>
-            )}
-            {form.kind !== "hip" && errors.orientation && (
-              <p className={styles.error} role="status">
-                {errors.orientation}
-              </p>
-            )}
-            <div className={styles.fields}>
-              {field("height", "Altura de referência (cm)")}
-              {field("pitch", "Inclinação (%)")}
-            </div>
-            <small>
-              Altura relativa ao pavimento na linha baixa da base, antes dos
-              beirais.
-            </small>
-            <fieldset disabled={blocked}>
-              <legend>Beirais por lado (cm)</legend>
-              <div className={styles.fields}>
-                {roofSides.map((side) => (
-                  <label key={side}>
-                    Beiral {roofSideNames[side].toLowerCase()}
-                    <input
-                      aria-label={`Beiral ${roofSideNames[side].toLowerCase()} (cm)`}
-                      inputMode="decimal"
-                      value={form.eaves[side]}
-                      onFocus={() => setHighlight(side)}
-                      onBlur={() => setHighlight(null)}
+                <small>
+                  Canto de referência marcado no desenho: {display(form.x)},{" "}
+                  {display(form.y)} cm.
+                </small>
+              </section>
+              <section
+                className={ui.propertyGroup}
+                aria-label="Geometria do telhado"
+              >
+                <h3>Geometria</h3>
+                <label className={ui.field}>
+                  Tipo de telhado
+                  <select
+                    aria-label="Tipo de telhado"
+                    value={form.kind}
+                    disabled={blocked}
+                    aria-invalid={!!errors.kind}
+                    aria-describedby={
+                      errors.kind ? "roof-kind-error" : undefined
+                    }
+                    onChange={(e) => {
+                      const kind = e.target.value as Form["kind"];
+                      update({
+                        kind,
+                        orientation: kind === "hip" ? "auto" : "",
+                      });
+                    }}
+                  >
+                    <option value="">Escolha o tipo</option>
+                    <option value="shed">1 água</option>
+                    <option value="gable">2 águas</option>
+                    <option value="hip">4 águas</option>
+                  </select>
+                  {errors.kind && (
+                    <span id="roof-kind-error" className={styles.error}>
+                      {errors.kind}
+                    </span>
+                  )}
+                </label>
+                {form.kind === "shed" && (
+                  <fieldset disabled={blocked}>
+                    <legend>Lado baixo — escolha na planta ou aqui</legend>
+                    <div className={styles.actions}>
+                      {roofSides.map((side) => (
+                        <button
+                          key={side}
+                          aria-pressed={form.orientation === side}
+                          onClick={() => update({ orientation: side })}
+                        >
+                          {roofSideNames[side]}
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
+                )}
+                {form.kind === "gable" && (
+                  <label>
+                    Direção da cumeeira
+                    <select
+                      aria-label="Direção da cumeeira"
+                      value={form.orientation}
+                      disabled={blocked}
+                      aria-invalid={!!errors.orientation}
                       onChange={(e) =>
                         update({
-                          eaves: { ...form.eaves, [side]: e.target.value },
+                          orientation: e.target.value as Form["orientation"],
                         })
                       }
-                      aria-invalid={!!errors[side]}
-                      aria-describedby={
-                        errors[side] ? `roof-${side}-error` : undefined
-                      }
-                    />
-                    {errors[side] && (
-                      <span id={`roof-${side}-error`} className={styles.error}>
-                        {errors[side]}
-                      </span>
-                    )}
+                    >
+                      <option value="">Escolha a direção</option>
+                      <option value="x">Horizontal (X)</option>
+                      <option value="y">Vertical (Y)</option>
+                    </select>
                   </label>
-                ))}
-              </div>
-              <label>
-                Valor para os quatro lados (cm)
-                <input
-                  aria-label="Valor para os quatro beirais (cm)"
-                  inputMode="decimal"
-                  value={allEaves}
-                  onChange={(e) => setAllEaves(e.target.value)}
-                />
-              </label>
-              <button
-                onClick={() => {
-                  try {
-                    if (cm(allEaves) < 0)
-                      throw new Error("Informe um beiral não negativo.");
-                    update({
-                      eaves: {
-                        left: allEaves,
-                        right: allEaves,
-                        top: allEaves,
-                        bottom: allEaves,
-                      },
-                    });
-                  } catch (e) {
-                    setMessage(e instanceof Error ? e.message : String(e));
-                  }
-                }}
-              >
-                Aplicar aos quatro lados
-              </button>
-            </fieldset>
-            <p>
-              Beirais são extensões horizontais. Bordas podem ficar em alturas
-              diferentes.
-            </p>
-            {errors.geometry && (
-              <p className={styles.error} role="alert">
-                {errors.geometry}
-              </p>
-            )}
-            <div className={styles.actions}>
-              <button
-                disabled={blocked || !parsed?.roof || !dirty}
-                onClick={() => void apply()}
-              >
-                {original ? "Aplicar alterações" : "Criar telhado"}
-              </button>
-              <button
-                disabled={sending}
-                onClick={() => {
-                  setForm(original ? formOf(original) : null);
-                  setCreating(false);
-                  setMessage("");
-                }}
-              >
-                Cancelar
-              </button>
-            </div>
-            {original && (
-              <div className={styles.actions}>
+                )}
+                {form.kind !== "hip" && errors.orientation && (
+                  <p className={styles.error} role="status">
+                    {errors.orientation}
+                  </p>
+                )}
+                <div className={styles.fields}>
+                  {field("height", "Altura de referência (cm)")}
+                  {field("pitch", "Inclinação (%)")}
+                </div>
+                <small>
+                  Altura relativa ao pavimento na linha baixa da base, antes dos
+                  beirais.
+                </small>
+              </section>
+              <fieldset className={ui.propertyGroup} disabled={blocked}>
+                <legend>Beirais por lado (cm)</legend>
+                <div className={styles.fields}>
+                  {roofSides.map((side) => (
+                    <label className={ui.field} key={side}>
+                      Beiral {roofSideNames[side].toLowerCase()}
+                      <input
+                        aria-label={`Beiral ${roofSideNames[side].toLowerCase()} (cm)`}
+                        inputMode="decimal"
+                        value={form.eaves[side]}
+                        onFocus={() => setHighlight(side)}
+                        onBlur={() => setHighlight(null)}
+                        onChange={(e) =>
+                          update({
+                            eaves: { ...form.eaves, [side]: e.target.value },
+                          })
+                        }
+                        aria-invalid={!!errors[side]}
+                        aria-describedby={
+                          errors[side] ? `roof-${side}-error` : undefined
+                        }
+                      />
+                      {errors[side] && (
+                        <span
+                          id={`roof-${side}-error`}
+                          className={styles.error}
+                        >
+                          {errors[side]}
+                        </span>
+                      )}
+                    </label>
+                  ))}
+                </div>
+                <label>
+                  Valor para os quatro lados (cm)
+                  <input
+                    aria-label="Valor para os quatro beirais (cm)"
+                    inputMode="decimal"
+                    value={allEaves}
+                    onChange={(e) => setAllEaves(e.target.value)}
+                  />
+                </label>
                 <button
-                  className={ui.iconText}
-                  disabled={blocked || !parsed?.roof}
                   onClick={() => {
-                    if (parsed?.roof) setForm(formOf(rotateRoof(parsed.roof)));
+                    try {
+                      if (cm(allEaves) < 0)
+                        throw new Error("Informe um beiral não negativo.");
+                      update({
+                        eaves: {
+                          left: allEaves,
+                          right: allEaves,
+                          top: allEaves,
+                          bottom: allEaves,
+                        },
+                      });
+                    } catch (e) {
+                      setMessage(e instanceof Error ? e.message : String(e));
+                    }
                   }}
                 >
-                  <Icon name="rotate" />
-                  Girar 90°
+                  Aplicar aos quatro lados
+                </button>
+              </fieldset>
+              <p>
+                Beirais são extensões horizontais. Bordas podem ficar em alturas
+                diferentes.
+              </p>
+              {errors.geometry && (
+                <p className={styles.error} role="alert">
+                  {errors.geometry}
+                </p>
+              )}
+              <div className={ui.propertyActions}>
+                <button
+                  className={ui.propertyApply}
+                  disabled={blocked || !parsed?.roof || !dirty}
+                  onClick={() => void apply()}
+                >
+                  {original ? "Aplicar alterações" : "Criar telhado"}
                 </button>
                 <button
-                  className={ui.iconText}
-                  disabled={blocked}
-                  onClick={() =>
-                    request(() => {
-                      setSelected(null);
-                      setForm(
-                        formOf({
-                          ...structuredClone(original),
-                          id: crypto.randomUUID(),
-                          name: `${original.name.slice(0, 90)} (cópia)`,
-                        }),
-                      );
-                      setCreating(true);
-                    })
-                  }
+                  disabled={sending}
+                  onClick={() => {
+                    setForm(original ? formOf(original) : null);
+                    setCreating(false);
+                    setMessage("");
+                  }}
                 >
-                  <Icon name="copy" />
-                  Duplicar
-                </button>
-                <button
-                  className={ui.iconText}
-                  disabled={blocked}
-                  onClick={() =>
-                    request(() => {
-                      const st = useStore.getState();
-                      if (st.doc) {
-                        void st.commit(
-                          setRoof(st.doc, null, original.id),
-                          "roof",
-                        );
-                        clear();
-                      }
-                    })
-                  }
-                >
-                  <Icon name="delete" />
-                  Excluir
+                  Cancelar
                 </button>
               </div>
-            )}
-            <h3>Prévia de perfil</h3>
-            <div className={styles.actions}>
-              <label>
-                Direção do perfil
-                <select
-                  aria-label="Direção do perfil"
-                  value={axis}
-                  onChange={(e) => setAxis(e.target.value as "x" | "y")}
-                >
-                  <option value="x">X</option>
-                  <option value="y">Y</option>
-                </select>
-              </label>
-              <button
-                aria-pressed={inverted}
-                onClick={() => setInverted((v) => !v)}
+              {original && (
+                <div className={ui.propertyActions}>
+                  <button
+                    className={ui.iconText}
+                    disabled={blocked || !parsed?.roof}
+                    onClick={() => {
+                      if (parsed?.roof)
+                        setForm(formOf(rotateRoof(parsed.roof)));
+                    }}
+                  >
+                    <Icon name="rotate" />
+                    Girar 90°
+                  </button>
+                  <button
+                    className={ui.iconText}
+                    disabled={blocked}
+                    onClick={() =>
+                      request(() => {
+                        setSelected(null);
+                        setForm(
+                          formOf({
+                            ...structuredClone(original),
+                            id: crypto.randomUUID(),
+                            name: `${original.name.slice(0, 90)} (cópia)`,
+                          }),
+                        );
+                        setCreating(true);
+                      })
+                    }
+                  >
+                    <Icon name="copy" />
+                    Duplicar
+                  </button>
+                  <button
+                    className={`${ui.iconText} ${ui.danger}`}
+                    disabled={blocked}
+                    onClick={() =>
+                      request(() => {
+                        const st = useStore.getState();
+                        if (st.doc) {
+                          void st.commit(
+                            setRoof(st.doc, null, original.id),
+                            "roof",
+                          );
+                          clear();
+                        }
+                      })
+                    }
+                  >
+                    <Icon name="delete" />
+                    Excluir
+                  </button>
+                </div>
+              )}
+              <section
+                className={ui.propertyGroup}
+                aria-label="Prévia de perfil"
               >
-                Inverter observação
-              </button>
-            </div>
-            <p>
-              Observando de{" "}
-              {axis === "x"
-                ? inverted
-                  ? "Y positivo"
-                  : "Y negativo"
-                : inverted
-                  ? "X positivo"
-                  : "X negativo"}
-              . Projeção lateral sem corte.
+                <h3>Prévia de perfil</h3>
+                <div className={styles.actions}>
+                  <label>
+                    Direção do perfil
+                    <select
+                      aria-label="Direção do perfil"
+                      value={axis}
+                      onChange={(e) => setAxis(e.target.value as "x" | "y")}
+                    >
+                      <option value="x">X</option>
+                      <option value="y">Y</option>
+                    </select>
+                  </label>
+                  <button
+                    aria-pressed={inverted}
+                    onClick={() => setInverted((v) => !v)}
+                  >
+                    Inverter observação
+                  </button>
+                </div>
+                <p>
+                  Observando de{" "}
+                  {axis === "x"
+                    ? inverted
+                      ? "Y positivo"
+                      : "Y negativo"
+                    : inverted
+                      ? "X positivo"
+                      : "X negativo"}
+                  . Projeção lateral sem corte.
+                </p>
+                {parsed?.roof ? (
+                  <Profile roof={parsed.roof} axis={axis} inverted={inverted} />
+                ) : (
+                  <p>
+                    Preencha os parâmetros válidos para visualizar o perfil.
+                  </p>
+                )}
+              </section>
+            </>
+          )}
+          {message && (
+            <p className={styles.error} role="alert">
+              {message}
             </p>
-            {parsed?.roof ? (
-              <Profile roof={parsed.roof} axis={axis} inverted={inverted} />
-            ) : (
-              <p>Preencha os parâmetros válidos para visualizar o perfil.</p>
-            )}
-          </>
-        )}
-        {message && (
-          <p className={styles.error} role="alert">
-            {message}
-          </p>
-        )}
-      </aside>
+          )}
+          <details>
+            <summary>Como usar o editor</summary>
+            <p>
+              A base do telhado aparece tracejada; a cobertura, preenchida. As
+              setas indicam o sentido da queda. Paredes e laje de referência
+              podem ser ocultadas na barra de ferramentas.
+            </p>
+            <p>
+              Para criar um telhado, marque os dois cantos opostos da base e
+              preencha suas propriedades. Confirme em Criar telhado. Ao editar,
+              use Aplicar alterações para confirmar ou Cancelar para descartar
+              os ajustes.
+            </p>
+            <p>
+              Clique para selecionar; arraste o telhado para mover e as alças
+              para redimensionar. O encaixe na parede é indicado durante a
+              interação. Telhados sobrepostos permanecem independentes.
+            </p>
+            <p>
+              Roda do mouse: zoom. Botão do meio ou direito + arraste: navegar.
+              Os controles no canto inferior direito também permitem ampliar,
+              reduzir e enquadrar os telhados.
+            </p>
+          </details>
+        </aside>
+      )}
       <dialog
         ref={dialog}
         className={styles.dialog}

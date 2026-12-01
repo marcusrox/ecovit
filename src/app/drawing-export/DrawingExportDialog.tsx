@@ -184,11 +184,16 @@ export default function DrawingExportDialog({
       {label}
       <select
         value={options[key]}
-        onChange={(e) => change(key, Number(e.target.value))}
+        onChange={(e) =>
+          change(
+            key,
+            e.target.value === "maximum" ? "maximum" : Number(e.target.value),
+          )
+        }
       >
         {scales.map((s) => (
           <option key={s} value={s}>
-            1:{s}
+            {s === "maximum" ? "Máxima" : `1:${s}`}
           </option>
         ))}
       </select>
@@ -348,6 +353,15 @@ export default function DrawingExportDialog({
             Margens de 10 mm. Para imprimir o PDF, use tamanho real (100%) e o
             papel escolhido, sem ajustar à página.
           </p>
+          {((hasPlan && options.planScale === "maximum") ||
+            (hasCourses && options.courseScale === "maximum") ||
+            (options.content === "construction" &&
+              options.constructionScale === "maximum")) && (
+            <p>
+              Máxima ajusta cada desenho à área útil da folha, com alto
+              detalhamento. A escala utilizada é indicada em cada página.
+            </p>
+          )}
         </section>
         <div className={styles.output}>
           {(error || selectionError) && (

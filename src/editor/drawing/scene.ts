@@ -145,21 +145,20 @@ export function sceneBounds(
       }
     }
   }
-  const camera = { x: 1000000, y: 1000000, scale: 1 };
-  for (const b of drawWallOpenings(ctx, {
-    doc,
-    rendered: walls,
-    camera,
-    mode,
-    course,
-    labelVisibility: scene.labels,
-  }))
-    points.push(...rectPoints({ ...b, x: b.x - camera.x, y: b.y - camera.y }));
-  if (mode === "plan")
-    for (const o of doc.model.openings) {
-      const w = walls.find((w) => w.id === o.wallId);
-      if (!w) continue;
-      const b = openingBox(o, w, m);
+  for (const o of doc.model.openings) {
+    const w = walls.find((w) => w.id === o.wallId);
+    if (!w || o.width <= 0) continue;
+    if (
+      mode === "course" &&
+      !(
+        (course - 1) * doc.project.base.height < o.base + o.height &&
+        course * doc.project.base.height > o.base
+      )
+    )
+      continue;
+    const b = openingBox(o, w, m);
+    points.push(...rectPoints(b));
+    if (mode === "plan")
       for (const stroke of openingSymbolStrokes(
         o,
         w.a.y === w.b.y,
@@ -169,7 +168,26 @@ export function sceneBounds(
         b.height,
       ))
         points.push(...stroke.points);
-    }
+  }
+  // Measuring offscreen must not hide labels merely because project coordinates
+  // are negative. Reserve enough positive space for all stacked label rows.
+  const labelBuffer =
+    1_000_000 +
+    labelSpacing(14, 1) * (walls.length + doc.model.openings.length);
+  const camera = { x: labelBuffer, y: labelBuffer, scale: 1 };
+  for (const p of points) {
+    camera.x = Math.max(camera.x, labelBuffer - p.x);
+    camera.y = Math.max(camera.y, labelBuffer - p.y);
+  }
+  for (const b of drawWallOpenings(ctx, {
+    doc,
+    rendered: walls,
+    camera,
+    mode,
+    course,
+    labelVisibility: scene.labels,
+  }))
+    points.push(...rectPoints({ ...b, x: b.x - camera.x, y: b.y - camera.y }));
   if (!points.length) return { x: 0, y: 0, width: 1000, height: 1000 };
   let x = Infinity,
     y = Infinity,

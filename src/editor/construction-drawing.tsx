@@ -20,6 +20,21 @@ export type ConstructionPrintLabels = {
   top: number;
   bottom: number;
 };
+export function constructionDimensions(
+  projection: ReturnType<typeof wallConstruction>,
+) {
+  return [
+    { z: 0, text: "Base 0 cm" },
+    ...[...new Set(projection.sections.map((s) => s.height))].map((z) => ({
+      z,
+      text: `Topo ${display(z)} cm`,
+    })),
+    ...projection.openings.flatMap((o) => [
+      { z: o.bottom, text: `${o.label} base ${display(o.bottom)} cm` },
+      { z: o.top, text: `${o.label} topo ${display(o.top)} cm` },
+    ]),
+  ];
+}
 export const constructionLegend = [
   ["piece", "Tijolo comum: terracota suave"],
   ["half", "Meio tijolo: terracota escura"],
@@ -598,19 +613,7 @@ export function ConstructionGeometry({
               </text>
             ))}
           {constructionElevationLabels(
-            [
-              { z: 0, text: "Base 0 cm" },
-              ...[...new Set(projection.sections.map((s) => s.height))].map(
-                (top) => ({ z: top, text: `Topo ${display(top)} cm` }),
-              ),
-              ...projection.openings.flatMap((o) => [
-                {
-                  z: o.bottom,
-                  text: `${o.label} base ${display(o.bottom)} cm`,
-                },
-                { z: o.top, text: `${o.label} topo ${display(o.top)} cm` },
-              ]),
-            ].map((v) => ({
+            constructionDimensions(projection).map((v) => ({
               anchor: sy(v.z) - (printLabels?.top ?? 0),
               text: v.text,
             })),

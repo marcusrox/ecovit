@@ -3,7 +3,42 @@ import { floorView } from "../../domain/composition";
 import { relevantCourses } from "../../domain/relevant-courses";
 import { constructionSections } from "../../editor/wall-construction";
 
-export const scales = [10, 20, 25, 50, 75, 100, 200] as const;
+export const scales = ["maximum", 10, 20, 25, 50, 75, 100, 200] as const;
+export type ExportScale = number | "maximum";
+export const HIGH_DETAIL_SCALE = 0.012 * 1.67;
+const PX = 96 / 25.4;
+
+export function scaleDescription(denominator: number, maximum = false) {
+  return maximum
+    ? `Escala aprox. 1:${denominator.toLocaleString("pt-BR", { maximumSignificantDigits: 6 })} · Máxima`
+    : `Escala 1:${denominator}`;
+}
+
+/** Fit independently, including nominal reference-space stroke padding. */
+export function fitDrawing(
+  bounds: { x: number; y: number; width: number; height: number },
+  area: { x: number; y: number; width: number; height: number },
+  selected: ExportScale,
+) {
+  const padding = selected === "maximum" ? 8 / HIGH_DETAIL_SCALE : 0;
+  const box = {
+    x: bounds.x - padding,
+    y: bounds.y - padding,
+    width: bounds.width + 2 * padding,
+    height: bounds.height + 2 * padding,
+  };
+  const scale =
+    selected === "maximum"
+      ? Math.min(area.width / box.width, area.height / box.height)
+      : (0.1 * PX) / selected;
+  return {
+    bounds: box,
+    scale,
+    denominator: (0.1 * PX) / scale,
+    x: area.x + (area.width - box.width * scale) / 2 - box.x * scale,
+    y: area.y + (area.height - box.height * scale) / 2 - box.y * scale,
+  };
+}
 export type ExportOptions = {
   floorId: string;
   content: "plan" | "course" | "both" | "construction";
@@ -12,9 +47,9 @@ export type ExportOptions = {
   last: string;
   paper: "A4" | "A3";
   landscape: boolean;
-  planScale: number;
-  courseScale: number;
-  constructionScale: number;
+  planScale: ExportScale;
+  courseScale: ExportScale;
+  constructionScale: ExportScale;
   furniture: boolean;
   terrain: boolean;
   image: boolean;
@@ -22,7 +57,7 @@ export type ExportOptions = {
 export type DrawingPage = {
   mode: "plan" | "course";
   course: number;
-  scale: number;
+  scale: ExportScale;
 };
 export type PreparedPages = {
   local: LocalProject;

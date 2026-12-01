@@ -137,6 +137,8 @@ export function Canvas({
     [hover, setHover] = useState<string | null>(null),
     [choices, setChoices] = useState<Wall[]>([]),
     [panning, setPanning] = useState(false);
+  const wallViewOpen = useStore((s) => s.wallViewOpen);
+  const cameraActive = mode !== "roof" && !wallViewOpen;
   const {
     camera,
     setCamera,
@@ -144,7 +146,7 @@ export function Canvas({
     resize,
     ready: cameraReady,
     error: viewError,
-  } = useProjectCamera(project.project.id, panning);
+  } = useProjectCamera(project.project.id, panning, cameraActive);
   const [wallEdit, setWallEdit] = useState<WallEdit | null>(null);
   const [mouseScreen, setMouseScreen] = useState<Point | null>(null);
   const [hostWallId, setHostWallId] = useState<string | null>(null);
@@ -188,9 +190,9 @@ export function Canvas({
       : [];
   useLayoutEffect(() => {
     const element = host.current;
-    if (element)
+    if (element && cameraActive)
       resize({ width: element.clientWidth, height: element.clientHeight });
-  }, [resize]);
+  }, [resize, cameraActive]);
   useLayoutEffect(() => {
     if (
       announcedReady.current ||
@@ -314,7 +316,6 @@ export function Canvas({
     setOpeningPreview(null);
     setGroutHover(null);
   };
-  const wallViewOpen = useStore((s) => s.wallViewOpen);
   useEffect(() => {
     if (wallViewOpen) {
       cancel();
