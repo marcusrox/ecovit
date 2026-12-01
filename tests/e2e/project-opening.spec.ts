@@ -303,7 +303,7 @@ for (const [width, height, failBitmap] of [
       await expect(page.getByTestId("drawing")).toBeVisible();
       if (failBitmap)
         await expect(page.getByRole("alert")).toContainText(
-          "Não foi possível carregar a imagem do mobiliário",
+          "Não foi possível carregar a imagem do objeto",
         );
       await expect
         .poll(() =>

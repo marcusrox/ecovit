@@ -8,13 +8,13 @@ Coordenadas construtivas usam inteiros seguros em 0,1 mm: 12,5 cm = 1.250 unidad
 
 ## Coordenadas e propriedade
 
-Paredes, vértices de lajes, medidas e âncoras usam o espaço XY mundial. [Elementos construtivos](Elementos-Construtivos.md) respeitam a malha horizontal; cotas/alturas seguem o passo vertical. Imagens de referência e mobiliários admitem transformações finitas fracionárias, sem alterar a precisão dos demais tipos. Centros de furos podem ser derivados fracionários quando o módulo inteiro é ímpar; a identidade persistida permanece na origem inteira da célula.
+Paredes, vértices de lajes, medidas e âncoras usam o espaço XY mundial. [Elementos construtivos](Elementos-Construtivos.md) respeitam a malha horizontal; cotas/alturas seguem o passo vertical. Imagens de referência e objetos admitem transformações finitas fracionárias, sem alterar a precisão dos demais tipos. Centros de furos podem ser derivados fracionários quando o módulo inteiro é ímpar; a identidade persistida permanece na origem inteira da célula.
 
 ## Identidade e referências
 
 Entidades de intenção têm UUIDs únicos em todo o documento. IDs derivados de componentes, peças, faixas e eixos são determinísticos e incluem floorId quando necessário, sem UUID novo a cada geração. Não persistir nós Konva, topologia ou coordenadas de tela como identidade. Duplicação de projeto preserva IDs internos e cria novo ID de projeto; duplicação de pavimento remapeia IDs internos e suas relações.
 
-floorId identifica o proprietário de paredes, lajes, medidas, referências, mobiliários e ajustes. Vãos derivam o pavimento pela parede e aberturas de laje pela inclusão na laje, sem referência redundante. Referências órfãs, UUIDs duplicados e associações construtivas entre pavimentos são erros de integridade; pendências geométricas íntegras não são referências órfãs.
+floorId identifica o proprietário de paredes, lajes, medidas, referências, objetos e ajustes. Vãos derivam o pavimento pela parede e aberturas de laje pela inclusão na laje, sem referência redundante. Referências órfãs, UUIDs duplicados e associações construtivas entre pavimentos são erros de integridade; pendências geométricas íntegras não são referências órfãs.
 
 ## Validação e limites
 

@@ -18,7 +18,7 @@ async function state(page: Page) {
       busy: s.busy,
       saved: s.saved,
       history: s.history,
-      furnitureDraft: s.furnitureDraft,
+      objectDraft: s.objectDraft,
       readonly: s.readonly,
     };
   });
@@ -33,7 +33,7 @@ async function settled(page: Page) {
 }
 
 test(
-  "barra lateral compartilhada preserva recolhimento entre parede e mobiliário",
+  "barra lateral compartilhada preserva recolhimento entre parede e objeto",
   { tag: "@interface" },
   async ({ page }) => {
     const doc = createProject("Barra lateral compartilhada", {
@@ -51,12 +51,12 @@ test(
       side: 1,
       height: 28000,
     });
-    const furniture = {
+    const object = {
       ...standardElement(imageCatalog[0], floorId),
       x: 5000,
       y: 10000,
     };
-    doc.model.imageElements.push(furniture);
+    doc.model.imageElements.push(object);
     await page.getByTestId("import-file").setInputFiles({
       name: "barra.ecovit",
       mimeType: "application/json",
@@ -70,15 +70,15 @@ test(
       .getByRole("button", { name: "Recolher propriedades", exact: true })
       .click();
     const before = await state(page);
-    await select.selectOption(furniture.id);
+    await select.selectOption(object.id);
     await expect(
-      page.getByRole("complementary", { name: "Propriedades do mobiliário" }),
+      page.getByRole("complementary", { name: "Propriedades do objeto" }),
     ).toHaveCount(0);
     await page
-      .getByRole("button", { name: "Propriedade do mobiliário", exact: true })
+      .getByRole("button", { name: "Propriedades do objeto", exact: true })
       .click();
     await expect(
-      page.getByRole("complementary", { name: "Propriedades do mobiliário" }),
+      page.getByRole("complementary", { name: "Propriedades do objeto" }),
     ).toBeVisible();
     const location = await at(page, 5000, 625);
     await page.mouse.click(location.x, location.y);
@@ -93,9 +93,9 @@ test(
       page.getByRole("complementary", { name: "Inspeção de fiadas" }),
     ).toHaveCount(0);
     await page.getByRole("button", { name: "Planta", exact: true }).click();
-    await select.selectOption(furniture.id);
+    await select.selectOption(object.id);
     await expect(
-      page.getByRole("complementary", { name: "Propriedades do mobiliário" }),
+      page.getByRole("complementary", { name: "Propriedades do objeto" }),
     ).toHaveCount(0);
     const after = await state(page);
     expect(after.doc).toEqual(before.doc);
@@ -126,7 +126,7 @@ async function at(page: Page, x: number, y: number) {
   };
 }
 async function insert(page: Page, name = "Sofá", category = "Sala") {
-  await page.getByRole("button", { name: "Mobiliários", exact: true }).click();
+  await page.getByRole("button", { name: "Objetos", exact: true }).click();
   await page.getByLabel("Buscar no acervo").fill(name);
   await page
     .getByRole("button", { name: `Inserir ${name} · ${category}`, exact: true })
@@ -144,7 +144,7 @@ async function insert(page: Page, name = "Sofá", category = "Sala") {
 }
 
 test(
-  "Acervo ampliado insere os oito mobiliários aprovados com dimensões e artes transparentes",
+  "Acervo ampliado insere os oito objetos aprovados com dimensões e artes transparentes",
   { tag: "@fluxo" },
   async ({ page }) => {
     await open(page);
@@ -255,7 +255,7 @@ for (const kind of ["catalog", "custom"] as const) {
           return canvas.toDataURL("image/png").split(",")[1];
         });
         await page
-          .getByRole("button", { name: "Mobiliários", exact: true })
+          .getByRole("button", { name: "Objetos", exact: true })
           .click();
         await page.getByText("Imagem personalizada", { exact: true }).click();
         await page.getByLabel("Arquivo PNG ou JPEG").setInputFiles({
@@ -275,7 +275,7 @@ for (const kind of ["catalog", "custom"] as const) {
           .selectOption((await state(page)).doc.model.imageElements[0].id);
       }
       const panel = page.getByRole("complementary", {
-        name: "Propriedades do mobiliário",
+        name: "Propriedades do objeto",
       });
       await panel.getByLabel("Rotação (graus)").fill("37");
       await panel
@@ -471,11 +471,9 @@ test(
   async ({ page }) => {
     await open(page);
     const initial = await state(page);
-    await page
-      .getByRole("button", { name: "Mobiliários", exact: true })
-      .click();
+    await page.getByRole("button", { name: "Objetos", exact: true }).click();
     const dialog = page.getByRole("dialog", {
-      name: "Mobiliários",
+      name: "Biblioteca de objetos",
     });
     await expect(dialog.getByRole("button", { name: /^Inserir / })).toHaveCount(
       13,
@@ -493,7 +491,7 @@ test(
     expect(s.doc.generated).toEqual(initial.doc.generated);
     expect(s.doc.model.imageElements).toHaveLength(1);
     const panel = page.getByRole("complementary", {
-      name: "Propriedades do mobiliário",
+      name: "Propriedades do objeto",
     });
     await panel.getByLabel("Largura (cm)", { exact: true }).fill("300");
     await panel.getByLabel("Rotação (graus)").fill("30");
@@ -545,9 +543,7 @@ test(
   { tag: "@fluxo" },
   async ({ page }) => {
     await open(page);
-    await page
-      .getByRole("button", { name: "Mobiliários", exact: true })
-      .click();
+    await page.getByRole("button", { name: "Objetos", exact: true }).click();
     await page.getByText("Imagem personalizada", { exact: true }).click();
     const buffer = Buffer.from(
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==",
@@ -575,9 +571,7 @@ test(
     s = await state(page);
     expect(s.doc.model.imageElements).toHaveLength(2);
     expect(s.doc.model.customImageAssets).toHaveLength(1);
-    await page
-      .getByRole("button", { name: "Mobiliários", exact: true })
-      .click();
+    await page.getByRole("button", { name: "Objetos", exact: true }).click();
     await page.getByText("Imagem personalizada", { exact: true }).click();
     await page.getByLabel("Arquivo PNG ou JPEG").setInputFiles({
       name: "bad.png",
@@ -660,9 +654,7 @@ test(
       0,
     );
     const beforeCancel = await state(page);
-    await page
-      .getByRole("button", { name: "Mobiliários", exact: true })
-      .click();
+    await page.getByRole("button", { name: "Objetos", exact: true }).click();
     await page
       .getByRole("button", { name: "Inserir Poltrona · Sala", exact: true })
       .click();
@@ -696,7 +688,7 @@ test(
     await page.getByRole("button", { name: "Fiada", exact: true }).click();
     await expect(
       page.getByRole("button", {
-        name: "Mobiliários",
+        name: "Objetos",
         exact: true,
       }),
     ).toHaveCount(0);
@@ -718,7 +710,7 @@ test(
     expect(e.width).toBe(20000);
     expect(e.depth).toBe(20000);
     const panel = page.getByRole("complementary", {
-      name: "Propriedades do mobiliário",
+      name: "Propriedades do objeto",
     });
     await expect(
       panel.getByLabel("Posição X (cm)", { exact: true }),
@@ -797,7 +789,7 @@ test(
     let e = await insert(page);
     const original = e;
     const panel = page.getByRole("complementary", {
-      name: "Propriedades do mobiliário",
+      name: "Propriedades do objeto",
     });
     async function drag(
       from: { x: number; y: number },
@@ -932,10 +924,10 @@ for (const group of [
       const ids = group.ids;
       if (group.name === "Arquitetura") {
         await page
-          .getByRole("button", { name: "Mobiliários", exact: true })
+          .getByRole("button", { name: "Objetos", exact: true })
           .click();
         const dialog = page.getByRole("dialog", {
-          name: "Mobiliários",
+          name: "Biblioteca de objetos",
           exact: true,
         });
         await dialog
@@ -1083,14 +1075,12 @@ test(
       }, `/catalog/m10/${i.asset}-r${i.revision}.png`);
       expect(result, i.id).toEqual({ empty: true, solid: true });
     }
-    await page
-      .getByRole("button", { name: "Mobiliários", exact: true })
-      .click();
+    await page.getByRole("button", { name: "Objetos", exact: true }).click();
     for (const [index, category] of [
       ...new Set(imageCatalog.map((i) => i.category)),
     ].entries()) {
       const dialog = page.getByRole("dialog", {
-        name: "Mobiliários",
+        name: "Biblioteca de objetos",
       });
       await dialog.getByRole("button", { name: category, exact: true }).click();
       await expect
@@ -1117,9 +1107,7 @@ test(
       [900, 680],
     ]) {
       await page.setViewportSize({ width, height });
-      await page
-        .getByRole("button", { name: "Mobiliários", exact: true })
-        .click();
+      await page.getByRole("button", { name: "Objetos", exact: true }).click();
       await page.getByRole("dialog").screenshot({
         path: `.tools/m10-catalog-${info.project.name}-${width}.png`,
       });
@@ -1152,7 +1140,7 @@ test(
         ),
       ).toBe(true);
       const props = page.getByRole("complementary", {
-        name: "Propriedades do mobiliário",
+        name: "Propriedades do objeto",
       });
       expect(await props.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(
         true,
@@ -1198,7 +1186,7 @@ test(
         return draw.apply(this, args);
       } as typeof draw;
       Object.assign(window, {
-        furnitureDraws: () =>
+        objectDraws: () =>
           [...records.entries()]
             .filter(([canvas]) => canvas.isConnected)
             .flatMap(([, entries]) => entries),
@@ -1206,23 +1194,23 @@ test(
     });
     await open(page);
     const cache = await page.evaluate(async () => {
-      const path = "/src/editor/furniture-bitmaps.ts";
-      const { acquireFurnitureBitmap, furnitureBitmapLevel } = await import(
+      const path = "/src/editor/object-bitmaps.ts";
+      const { acquireObjectImageBitmap, objectBitmapLevel } = await import(
         path
       );
       const url = "/catalog/m10/sofa-r1.png";
-      const first = acquireFurnitureBitmap(url),
-        second = acquireFurnitureBitmap(url);
+      const first = acquireObjectImageBitmap(url),
+        second = acquireObjectImageBitmap(url);
       const bitmap = await first.promise;
-      const reduced = furnitureBitmapLevel(bitmap, 100, 40);
-      const enlarged = furnitureBitmapLevel(bitmap, 10000, 4000);
+      const reduced = objectBitmapLevel(bitmap, 100, 40);
+      const enlarged = objectBitmapLevel(bitmap, 10000, 4000);
       first.release();
-      const third = acquireFurnitureBitmap(url);
+      const third = acquireObjectImageBitmap(url);
       const shared =
         first.promise === second.promise && third.promise === first.promise;
       second.release();
       third.release();
-      const fresh = acquireFurnitureBitmap(url);
+      const fresh = acquireObjectImageBitmap(url);
       const retained = fresh.promise === first.promise;
       await fresh.promise;
       fresh.release();
@@ -1248,14 +1236,14 @@ test(
       page.evaluate(() =>
         (
           window as unknown as {
-            furnitureDraws: () => {
+            objectDraws: () => {
               canvasSource: boolean;
               sourceWidth: number;
               width: number;
               quality: string;
             }[];
           }
-        ).furnitureDraws(),
+        ).objectDraws(),
       );
     await expect
       .poll(async () =>

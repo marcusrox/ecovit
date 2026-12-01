@@ -53,7 +53,7 @@ test(
               wall: true,
               door: true,
             },
-            furniture: false,
+            object: false,
             terrain: false,
             image: false,
           },

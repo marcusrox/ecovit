@@ -10,11 +10,11 @@ import { imageBytes, inspectImage, decodeReference } from "./reference-image";
 
 export const MAX_IMAGE_ELEMENTS = 2000;
 export const MAX_CUSTOM_ASSETS = 200;
-export const FURNITURE_ROTATION_SNAP = 5;
-export function snapFurnitureAngle(angle: number) {
+export const OBJECT_ROTATION_SNAP = 5;
+export function snapObjectAngle(angle: number) {
   const normalized = ((angle % 360) + 360) % 360;
   const nearest = Math.round(normalized / 45) * 45;
-  return Math.abs(normalized - nearest) <= FURNITURE_ROTATION_SNAP
+  return Math.abs(normalized - nearest) <= OBJECT_ROTATION_SNAP
     ? nearest % 360
     : normalized;
 }

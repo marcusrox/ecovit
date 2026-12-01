@@ -90,7 +90,7 @@ function fixture() {
     planScale: 50,
     courseScale: 20,
     constructionScale: 20,
-    furniture: true,
+    object: true,
     terrain: true,
     image: false,
   };

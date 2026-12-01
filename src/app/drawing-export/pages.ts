@@ -50,7 +50,7 @@ export type ExportOptions = {
   planScale: ExportScale;
   courseScale: ExportScale;
   constructionScale: ExportScale;
-  furniture: boolean;
+  object: boolean;
   terrain: boolean;
   image: boolean;
 };

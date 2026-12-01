@@ -109,7 +109,7 @@ O único rascunho de Texto fica na inspeção de sessão. Criação/cópia não 
 | Operação | Persistência e histórico | Composição |
 |---|---|---|
 | Mudança de insumos construtivos: base/configurações, geometria de pavimentos/paredes/vãos/lajes ou ajustes | Salvar intenção, registrar uma operação | Invalidar e recalcular o projeto inteiro |
-| Renomeação; edição de preços unitários; edição exclusiva de medidas, referência raster, terreno ou mobiliários; aparência de esquadrias | Salvar e registrar uma operação quando houver mudança | Preservar resultado e diagnósticos, inclusive já desatualizados |
+| Renomeação; edição de preços unitários; edição exclusiva de medidas, referência raster, terreno ou objetos; aparência de esquadrias | Salvar e registrar uma operação quando houver mudança | Preservar resultado e diagnósticos, inclusive já desatualizados |
 | Seleção, câmera, troca de pavimento/fiada, hover, prévia e consulta de orçamento/quantitativos sem editar preços | Não salvar nem registrar intenção | Não recalcular |
 | Preferências globais de apresentação | Gravar somente no armazenamento de preferências | Não recalcular |
 

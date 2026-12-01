@@ -177,7 +177,7 @@ export function Canvas({
   const imageDraft = useStore((s) => s.imageDraft);
   const terrain = useTerrainCanvas(doc, tool, setTool, camera, host);
   const compass = useTerrainCompass(doc, tool, camera, host);
-  const furniture = useImageElements(doc, tool, camera, host, setTool);
+  const object = useImageElements(doc, tool, camera, host, setTool);
   const texts = useTextCanvas(doc, tool, camera, host, setTool);
   const annotationHandles =
     mode === "plan" && tool === "select" && doc.model.texts.length > 0
@@ -198,7 +198,7 @@ export function Canvas({
       announcedReady.current ||
       busy ||
       !cameraReady ||
-      !furniture.ready ||
+      !object.ready ||
       !texts.ready ||
       !imageCanvas.ready
     )
@@ -213,7 +213,7 @@ export function Canvas({
   }, [
     busy,
     cameraReady,
-    furniture.ready,
+    object.ready,
     texts.ready,
     imageCanvas.ready,
     camera,
@@ -593,7 +593,7 @@ export function Canvas({
     if (
       mode === "plan" &&
       (imageCanvas.bounds.length ||
-        furniture.bounds.length ||
+        object.bounds.length ||
         texts.bounds.length ||
         doc.model.terrain)
     ) {
@@ -602,7 +602,7 @@ export function Canvas({
         ...texts.bounds,
         ...(doc.model.terrain?.contour ?? []),
         ...compass.bounds,
-        ...(mode === "plan" ? furniture.bounds : []),
+        ...(mode === "plan" ? object.bounds : []),
         ...(box
           ? [
               { x: box.x, y: box.y },
@@ -757,7 +757,7 @@ export function Canvas({
             texts.isDragging() ||
             rooms.isDragging() ||
             measurements.isDragging() ||
-            furniture.isDragging() ||
+            object.isDragging() ||
             terrain.isDragging() ||
             compass.isDragging() ||
             busy ||
@@ -825,7 +825,7 @@ export function Canvas({
             !readonly &&
             !imageDraft &&
             !useStore.getState().slabDraft &&
-            !useStore.getState().furnitureDraft &&
+            !useStore.getState().objectDraft &&
             !useStore.getState().terrainDraft &&
             tool === "select" &&
             annotationHandles.find(
@@ -855,7 +855,7 @@ export function Canvas({
             if (h.kind === "measurement" && measurements.down(p, e.altKey))
               return;
             if (h.kind === "room" && rooms.down(p, e.altKey)) return;
-            if (h.kind === "furniture" && furniture.down(p)) return;
+            if (h.kind === "object" && object.down(p)) return;
             if (h.kind === "slab" && slabs.down(p)) return;
             if (h.kind === "terrain" && terrain.down(p, e.altKey)) return;
             if (h.kind === "compass" && compass.down(p)) return;
@@ -872,8 +872,8 @@ export function Canvas({
           if (terrain.down(p, e.altKey)) return;
           if (tool === "terrain") return;
           if (imageCanvas.down(p)) return;
-          if (furniture.down(p)) return;
-          if (tool === "furniture") return;
+          if (object.down(p)) return;
+          if (tool === "object") return;
           useStore.getState().inspect({ pendingOpening: null });
           if (measurements.down(p, e.altKey)) return;
           if (slabs.down(p)) return;
@@ -1020,7 +1020,7 @@ export function Canvas({
         onLostPointerCapture={() => {
           terrain.cancel();
           compass.cancel();
-          furniture.cancel();
+          object.cancel();
           texts.cancel();
           if (rooms.isDragging()) rooms.cancel();
           measurements.cancel();
@@ -1051,7 +1051,7 @@ export function Canvas({
             return;
           if (
             gesture.current?.type !== "pan" &&
-            furniture.move(world(pointer(e.clientX, e.clientY)))
+            object.move(world(pointer(e.clientX, e.clientY)))
           )
             return;
           if (
@@ -1100,7 +1100,7 @@ export function Canvas({
           if (
             e.button === 0 &&
             gesture.current?.type !== "pan" &&
-            furniture.up(world(pointer(e.clientX, e.clientY)))
+            object.up(world(pointer(e.clientX, e.clientY)))
           )
             return;
           if (
@@ -1288,7 +1288,7 @@ export function Canvas({
             />
           )}
           {slabs.before}
-          {furniture.layer}
+          {object.layer}
           <Layer listening={false}>
             {mode === "plan" &&
               rendered.map((w, i) => {
@@ -1610,7 +1610,7 @@ export function Canvas({
           {rooms.layer}
           {compass.layer}
           {texts.layer}
-          {furniture.controls}
+          {object.controls}
           {imageCanvas.markers}
           {terrain.controls}
           {mode === "plan" && !readonly && doc.model.texts.length > 0 && (
@@ -1659,7 +1659,7 @@ export function Canvas({
         referenceEmpty &&
         tool !== "slab" &&
         tool !== "measure" &&
-        tool !== "furniture" &&
+        tool !== "object" &&
         tool !== "terrain" &&
         tool !== "text" &&
         !preview && (
@@ -1777,8 +1777,8 @@ export function Canvas({
                   ? imageCanvas.hint
                   : rooms.hint
                     ? rooms.hint
-                    : furniture.hint
-                      ? furniture.hint
+                    : object.hint
+                      ? object.hint
                       : mode === "course"
                         ? groutMode
                           ? groutHover
@@ -1787,7 +1787,7 @@ export function Canvas({
                               : "Adicionar graute · eixo completo"
                             : "Clique num furo · Esc encerra Graute"
                           : ""
-                        : tool === "furniture"
+                        : tool === "object"
                           ? "Clique para posicionar a imagem · Esc cancela"
                           : tool === "wall"
                             ? "Arraste para desenhar · Esc cancela"

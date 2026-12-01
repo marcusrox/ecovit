@@ -379,7 +379,7 @@ export function TextProperties({ setTool }: { setTool: (t: Tool) => void }) {
             <Icon name="apply" /> Aplicar texto
           </button>
         </div>
-        <div className={styles.furnitureActions}>
+        <div className={styles.objectActions}>
           <button
             className={styles.iconButton}
             aria-label="Cancelar"

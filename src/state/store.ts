@@ -125,7 +125,7 @@ type Inspection = {
   textDraft: TextDraft | null;
   terrainDraft: { points: Point[] } | null;
   terrainEditing: boolean;
-  furnitureDraft: { element: ImageElement; asset?: CustomImageAsset } | null;
+  objectDraft: { element: ImageElement; asset?: CustomImageAsset } | null;
   imageRequest: string | null;
   imageDraft: ImageDraft | null;
   imageOpacity: number | null;
@@ -164,7 +164,7 @@ const inspection: Inspection = {
   textDraft: null,
   terrainDraft: null,
   terrainEditing: false,
-  furnitureDraft: null,
+  objectDraft: null,
   imageDraft: null,
   imageRequest: null,
   imageOpacity: null,
@@ -219,7 +219,7 @@ type State = Inspection & {
       | "measure"
       | "room"
       | "image"
-      | "furniture"
+      | "object"
       | "terrain"
       | "restore-grouts"
       | "text"
@@ -375,7 +375,7 @@ export const useStore = create<State>((set, get) => {
       message: `${kind === "incerto" ? "Confirmação pendente. " : kind === "conflito" ? "Conflito. " : "Não salvo. "}${error instanceof Error ? error.message : String(error)}`,
       terrainDraft: null,
       terrainEditing: false,
-      furnitureDraft: null,
+      objectDraft: null,
       slabDraft: null,
       slabEditing: false,
       imageDraft: null,
@@ -556,7 +556,7 @@ export const useStore = create<State>((set, get) => {
                 textDraft: null,
                 terrainDraft: null,
                 terrainEditing: false,
-                furnitureDraft: null,
+                objectDraft: null,
                 slabDraft: null,
                 slabEditing: false,
                 imageDraft: null,
@@ -708,7 +708,7 @@ export const useStore = create<State>((set, get) => {
         retainedGroutResult: null,
         terrainDraft: null,
         terrainEditing: false,
-        furnitureDraft: null,
+        objectDraft: null,
         imageDraft: null,
         imageRequest: null,
         floorReference: "none",
@@ -749,7 +749,7 @@ export const useStore = create<State>((set, get) => {
           )
         )
           throw new Error("Edite textos somente no pavimento ativo.");
-        if (command === "furniture") {
+        if (command === "object") {
           if (
             [
               ...candidate.model.imageElements,
@@ -765,7 +765,7 @@ export const useStore = create<State>((set, get) => {
                   ),
             )
           )
-            throw new Error("Edite mobiliário somente no pavimento ativo.");
+            throw new Error("Edite objeto somente no pavimento ativo.");
           if (
             s.doc.model.customImageAssets.some(
               (a) =>
@@ -1001,7 +1001,7 @@ export const useStore = create<State>((set, get) => {
           diagnosticWalls: [],
           doc,
           imageDraft: null,
-          furnitureDraft: null,
+          objectDraft: null,
           imageOpacity: null,
           history: remember(s.history, s.doc),
           message: "",
@@ -1036,8 +1036,8 @@ export const useStore = create<State>((set, get) => {
         set({ terrainDraft: null, terrainEditing: false });
         return;
       }
-      if (s.furnitureDraft) {
-        set({ furnitureDraft: null });
+      if (s.objectDraft) {
+        set({ objectDraft: null });
         return;
       }
       if (s.imageDraft) {
@@ -1200,7 +1200,7 @@ export const useStore = create<State>((set, get) => {
         message,
         terrainDraft: null,
         terrainEditing: false,
-        furnitureDraft: null,
+        objectDraft: null,
         imageDraft: null,
         imageRequest: null,
         imageOpacity: null,

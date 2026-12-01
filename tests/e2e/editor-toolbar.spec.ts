@@ -96,7 +96,7 @@ test(
         "Medida",
         "Etiqueta",
         "Fechamento",
-        "Mobiliários",
+        "Objetos",
       ]) {
         const button = bar.getByRole("button", { name, exact: true });
         await expect(button).toBeVisible();

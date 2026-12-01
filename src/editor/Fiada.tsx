@@ -235,7 +235,7 @@ export function FiadaToolbar({
             slabDraft: null,
             textDraft: null,
             terrainDraft: null,
-            furnitureDraft: null,
+            objectDraft: null,
             imageDraft: null,
           })
         }

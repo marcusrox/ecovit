@@ -886,7 +886,7 @@ button.iconButton {
   border: 1px solid #cdd7ca;
   border-radius: 5px;
 }
-.textProperties .furnitureActions .danger {
+.textProperties .objectActions .danger {
   margin: 0;
 }
 .panelTitle button {
@@ -1599,7 +1599,7 @@ button.iconButton {
   padding: 5px;
 }
 .fiadaToolbar button[aria-pressed="true"],
-.furnitureProperties button[aria-pressed="true"],
+.objectProperties button[aria-pressed="true"],
 .junctionButton[aria-pressed="true"] {
   background: #245d49;
   color: white;
@@ -1847,7 +1847,7 @@ button.iconButton {
   font-size: 11px;
 }
 .editorApp .properties .field,
-.editorApp .furnitureProperties label {
+.editorApp .objectProperties label {
   font-size: 11px;
   font-weight: 600;
   color: #405a4c;
@@ -1934,13 +1934,13 @@ button.iconButton {
   border: 1px solid #e0e7df;
   border-radius: 5px;
 }
-.editorApp .properties .furnitureActions {
+.editorApp .properties .objectActions {
   margin-bottom: 12px;
 }
-.editorApp .furnitureProperties fieldset {
+.editorApp .objectProperties fieldset {
   gap: 0;
 }
-.editorApp .furnitureProperties fieldset > .propertyApply {
+.editorApp .objectProperties fieldset > .propertyApply {
   margin-bottom: 10px;
 }
 .editorApp .properties .propertyFacts {
@@ -3043,7 +3043,7 @@ button.referencePrice[aria-disabled="true"] {
   margin: 8px 0;
   color: inherit;
 }
-.furnitureDialog {
+.objectDialog {
   width: min(760px, calc(100vw - 40px));
   max-height: calc(100vh - 48px);
   overflow-y: auto;
@@ -3052,10 +3052,10 @@ button.referencePrice[aria-disabled="true"] {
   border-radius: 12px;
   color: #234b40;
 }
-.furnitureDialog::backdrop {
+.objectDialog::backdrop {
   background: #14271b66;
 }
-.furnitureProperties fieldset {
+.objectProperties fieldset {
   display: grid;
   gap: 10px;
   margin: 0;
@@ -3063,84 +3063,84 @@ button.referencePrice[aria-disabled="true"] {
   border: 0;
   min-width: 0;
 }
-.furnitureProperties label {
+.objectProperties label {
   display: grid;
   gap: 5px;
   min-width: 0;
 }
-.furnitureProperties input {
+.objectProperties input {
   width: 100%;
   box-sizing: border-box;
   min-width: 0;
 }
-.furnitureProperties button {
+.objectProperties button {
   max-width: 100%;
 }
-.furnitureActions {
+.objectActions {
   position: relative;
   display: flex;
   gap: 8px;
 }
-.furnitureActions button.iconButton {
+.objectActions button.iconButton {
   position: static;
   flex: none;
   width: 32px;
   height: 32px;
   padding: 6px;
 }
-.furnitureActions .iconButton[data-tooltip]::after {
+.objectActions .iconButton[data-tooltip]::after {
   left: 0;
   transform: none;
   max-width: 100%;
   white-space: normal;
 }
-.furnitureDialog label {
+.objectDialog label {
   display: grid;
   gap: 5px;
   margin: 10px 0;
 }
-.furnitureDialog input {
+.objectDialog input {
   min-width: 0;
   width: 100%;
   box-sizing: border-box;
 }
-.furnitureHeader {
+.objectHeader {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
 }
-.furnitureHeader h2 {
+.objectHeader h2 {
   font-size: 19px;
   margin: 0 0 10px;
 }
-.furnitureHeader .iconButton[data-tooltip]::after {
+.objectHeader .iconButton[data-tooltip]::after {
   top: calc(100% + 6px);
   bottom: auto;
   left: auto;
   right: 0;
   transform: none;
 }
-.furnitureTabs {
+.objectTabs {
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
   margin: 12px 0;
 }
-.furnitureTabs button {
+.objectTabs button {
   padding: 5px 9px;
   font-size: 12px;
 }
-.furnitureTabs button[aria-pressed="true"] {
+.objectTabs button[aria-pressed="true"] {
   color: white;
   background: #245d49;
 }
-.furnitureGrid {
+.objectGrid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 9px;
 }
-.furnitureGrid button {
+.objectGrid button {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -3149,48 +3149,48 @@ button.referencePrice[aria-disabled="true"] {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.furnitureGrid img {
+.objectGrid img {
   width: 100%;
   height: 110px;
   object-fit: contain;
 }
-.furnitureGrid small,
-.furnitureNote {
+.objectGrid small,
+.objectNote {
   font-size: 11px;
   color: #52685a;
 }
-.furnitureGrid span {
+.objectGrid span {
   font-size: 12px;
 }
-.furnitureUpload {
+.objectUpload {
   display: flex;
   gap: 12px;
   align-items: center;
 }
-.furnitureUpload img {
+.objectUpload img {
   width: 90px;
   height: 80px;
   object-fit: contain;
 }
-.furnitureCustom {
+.objectCustom {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
-.furnitureCustom button {
+.objectCustom button {
   display: grid;
   width: 120px;
   gap: 5px;
   overflow-wrap: anywhere;
   font-size: 11px;
 }
-.furnitureCustom img {
+.objectCustom img {
   width: 100%;
   height: 60px;
   object-fit: contain;
 }
 @media (max-width: 1000px) {
-  .furnitureGrid {
+  .objectGrid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

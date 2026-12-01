@@ -37,7 +37,7 @@ export default function DrawingExportDialog({
       planScale: 50,
       courseScale: 20,
       constructionScale: 20,
-      furniture: true,
+      object: true,
       terrain: true,
       image: false,
     };
@@ -103,7 +103,7 @@ export default function DrawingExportDialog({
       hasPendingEditorEdits() ||
       s.imageOpacity !== null ||
       textPending(s.textDraft, s.doc) ||
-      s.furnitureDraft ||
+      s.objectDraft ||
       s.imageDraft ||
       s.terrainDraft ||
       s.slabDraft ||
@@ -333,7 +333,7 @@ export default function DrawingExportDialog({
               <legend>Elementos da planta</legend>
               {(
                 [
-                  ["furniture", "Mobiliários"],
+                  ["object", "Objetos"],
                   ["terrain", "Terreno e rosa dos ventos"],
                   ["image", "Imagem de referência"],
                 ] as const

@@ -1,4 +1,4 @@
-import { drawWallBand, furniturePlacement, clampPoints } from "./primitives";
+import { drawWallBand, objectPlacement, clampPoints } from "./primitives";
 import { bounds, type LocalProject, type Point } from "../../domain/project";
 import { openingBox } from "../../domain/openings";
 import { openingSymbolStrokes } from "../../domain/opening-symbol";
@@ -28,7 +28,7 @@ import { labelFont, labelSpacing } from "../label-font";
 import { channelReinforcementLines } from "../channel-reinforcement-drawing";
 import { terrainAreaText, terrainLabelPoint } from "../../domain/terrain";
 import { terrainTexture } from "../terrain-textures";
-import type { FurnitureBitmap } from "../furniture-bitmaps";
+import type { ObjectImageBitmap } from "../object-bitmaps";
 import { elementUrl } from "../../domain/image-elements";
 
 export type Scene = {
@@ -36,12 +36,12 @@ export type Scene = {
   mode: "plan" | "course";
   course: number;
   labels: LabelPreferences;
-  furniture: boolean;
+  object: boolean;
   terrain: boolean;
   image: boolean;
 };
 export type Resources = {
-  furniture: Map<string, FurnitureBitmap>;
+  object: Map<string, ObjectImageBitmap>;
   reference?: HTMLImageElement;
 };
 export type DrawingBounds = {
@@ -87,7 +87,7 @@ export function sceneBounds(
       );
   } else {
     for (const slab of doc.model.slabs) points.push(...slab.contour);
-    if (scene.furniture)
+    if (scene.object)
       doc.model.imageElements.forEach((e) => points.push(...elementCorners(e)));
     if (scene.image)
       doc.model.referenceImages.forEach((i) => points.push(...imageCorners(i)));
@@ -248,15 +248,15 @@ export function drawScene(
       ctx.restore();
     }
     doc.model.slabs.forEach((s) => drawSlab(ctx, s, camera));
-    if (scene.furniture)
+    if (scene.object)
       for (const e of doc.model.imageElements) {
-        const bitmap = resources.furniture.get(
+        const bitmap = resources.object.get(
           elementUrl(e, doc.model.customImageAssets),
         );
         if (!bitmap) throw Error(`Imagem indisponível: ${e.name}`);
         const { image, crop } = bitmap.levels[0];
         ctx.save();
-        const p = furniturePlacement(e, camera);
+        const p = objectPlacement(e, camera);
         ctx.translate(p.x, p.y);
         ctx.rotate((p.rotation * Math.PI) / 180);
         ctx.scale(p.scaleX, p.scaleY);

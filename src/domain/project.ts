@@ -177,7 +177,7 @@ export type Tool =
   | "measure"
   | "room"
   | "room-boundary"
-  | "furniture"
+  | "object"
   | "terrain"
   | "text"
   | Opening["kind"];

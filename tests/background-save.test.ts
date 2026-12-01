@@ -41,7 +41,7 @@ async function flush() {
 async function move(x: number) {
   const d = state().doc!,
     element = d.model.imageElements[0];
-  await state().commit(setImageElement(d, { ...element, x }), "furniture");
+  await state().commit(setImageElement(d, { ...element, x }), "object");
 }
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -86,7 +86,7 @@ it("aceita gestos locais, consolida envios e mantém histórico/checkpoint do pe
     history = state().history;
   state().inspect({
     focus: { x: 10, y: 20 },
-    furnitureDraft: { element: { ...local!.model.imageElements[0], x: 4000 } },
+    objectDraft: { element: { ...local!.model.imageElements[0], x: 4000 } },
   });
   await state().undo();
   await state().undo(true);
@@ -98,7 +98,7 @@ it("aceita gestos locais, consolida envios e mantém histórico/checkpoint do pe
   first.resolve(receipt);
   await flush();
   expect(state().doc).toBe(local);
-  expect(state().furnitureDraft).not.toBeNull();
+  expect(state().objectDraft).not.toBeNull();
   expect(state().focus).toEqual({ x: 10, y: 20 });
   expect(state().saved).toBe("saving");
   await vi.advanceTimersByTimeAsync(999);
@@ -111,7 +111,7 @@ it("aceita gestos locais, consolida envios e mantém histórico/checkpoint do pe
   expect(state().doc!.generated).toEqual(generated);
   expect(generate).not.toHaveBeenCalled();
   expect(state().saved).toBe("saved");
-  state().inspect({ furnitureDraft: null });
+  state().inspect({ objectDraft: null });
   await state().undo();
   expect(state().doc!.model.imageElements[0].x).toBe(2000);
   await vi.advanceTimersByTimeAsync(1000);
@@ -448,7 +448,7 @@ it("substituição de imagem preserva recursos enviados, download local e checkp
         ],
       },
     },
-    "furniture",
+    "object",
   );
   const replacement = {
     ...asset,
@@ -467,7 +467,7 @@ it("substituição de imagem preserva recursos enviados, download local e checkp
         ],
       },
     },
-    "furniture",
+    "object",
   );
   expect(
     parseFile(serializeFile(state().doc!).text).model.customImageAssets,

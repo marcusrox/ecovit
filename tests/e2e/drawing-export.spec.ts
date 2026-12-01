@@ -33,7 +33,7 @@ async function open(page: Page, rich = false, reinforced = false) {
   ];
   if (rich) {
     doc.project.name =
-      "Projeto de demonstração com ambientes, mobiliário, terreno, medidas e anotações";
+      "Projeto de demonstração com ambientes, objeto, terreno, medidas e anotações";
     for (const [a, b] of [
       [
         { x: 20000, y: 0 },

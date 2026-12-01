@@ -69,7 +69,7 @@ const icons = {
   text: Type,
   refresh: RefreshCw,
   terrain: LandPlot,
-  furniture: Armchair,
+  object: Armchair,
   flipHorizontal: TrianglesCenterlineDashedVertical,
   flipVertical: TrianglesCenterlineDashedHorizontal,
   image: ImagePlus,

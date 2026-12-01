@@ -27,7 +27,7 @@ import {
   resizeElementSide,
   hitImageElement,
   setImageElement,
-  snapFurnitureAngle,
+  snapObjectAngle,
   standardElement,
   validateElement,
 } from "../src/domain/image-elements";
@@ -240,13 +240,13 @@ it("bloco de contenção insere r2 e conserva r1 em arquivos existentes", () => 
 it("M10-A04 atração angular cobre os oito múltiplos de 45°, contorno 360/0 e ângulos livres", () => {
   for (const angle of [0, 45, 90, 135, 180, 225, 270, 315]) {
     for (const delta of [-5, -2, 0, 2, 5])
-      expect(snapFurnitureAngle(angle + delta)).toBe(angle);
-    expect(snapFurnitureAngle(angle + 6)).toBeCloseTo(angle + 6);
+      expect(snapObjectAngle(angle + delta)).toBe(angle);
+    expect(snapObjectAngle(angle + 6)).toBeCloseTo(angle + 6);
   }
-  expect(snapFurnitureAngle(359)).toBe(0);
-  expect(snapFurnitureAngle(-1)).toBe(0);
-  expect(snapFurnitureAngle(-88)).toBe(270);
-  expect(snapFurnitureAngle(22.5)).toBe(22.5);
+  expect(snapObjectAngle(359)).toBe(0);
+  expect(snapObjectAngle(-1)).toBe(0);
+  expect(snapObjectAngle(-88)).toBe(270);
+  expect(snapObjectAngle(22.5)).toBe(22.5);
 });
 it("M10-A04/10 transformação do retângulo rotacionado e seleção respeitam proporção e limites", () => {
   const d = project(),
@@ -462,7 +462,7 @@ it("M10-A05/11/12 histórico visual preserva resultado atual e desatualizado, fa
   const spy = vi.spyOn(engine, "generate");
   spy.mockClear();
   const e = sofa(current);
-  await useStore.getState().commit(setImageElement(current, e), "furniture");
+  await useStore.getState().commit(setImageElement(current, e), "object");
   expect(spy).not.toHaveBeenCalled();
   expect(useStore.getState().doc!.generated).toEqual(result);
   await useStore.getState().undo();
@@ -478,7 +478,7 @@ it("M10-A05/11/12 histórico visual preserva resultado atual e desatualizado, fa
   vi.mocked(saveProject).mockRejectedValueOnce(new Error("quota"));
   await useStore
     .getState()
-    .commit(setImageElement(stale, { ...e, x: 1000 }), "furniture");
+    .commit(setImageElement(stale, { ...e, x: 1000 }), "object");
   expect(useStore.getState().saved).toBe("error");
   expect(useStore.getState().doc!.generated).toBeNull();
   expect(
@@ -491,7 +491,7 @@ it("M10-A05/11/12 histórico visual preserva resultado atual e desatualizado, fa
   useStore.setState({ readonly: true });
   await useStore
     .getState()
-    .commit(setImageElement(before!, null, e.id), "furniture");
+    .commit(setImageElement(before!, null, e.id), "object");
   expect(useStore.getState().doc).toBe(before);
 });
 
@@ -585,7 +585,7 @@ it.each([false, true])(
     await useStore.getState().open(project(), true);
     const initial = useStore.getState().doc!,
       e = sofa(initial);
-    await useStore.getState().commit(setImageElement(initial, e), "furniture");
+    await useStore.getState().commit(setImageElement(initial, e), "object");
     if (stale)
       useStore.setState({
         doc: {
@@ -601,7 +601,7 @@ it.each([false, true])(
       .getState()
       .commit(
         setImageElement(before, { ...e, flipX: true, flipY: true }),
-        "furniture",
+        "object",
       );
     expect(useStore.getState().doc!.generated).toEqual(before.generated);
     await useStore.getState().undo();

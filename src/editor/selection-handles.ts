@@ -14,7 +14,7 @@ type Handle = {
     | "opening"
     | "measurement"
     | "room"
-    | "furniture"
+    | "object"
     | "slab"
     | "terrain"
     | "compass";
@@ -77,7 +77,7 @@ export function selectionHandles(
         x: image.x + Math.sin(a) * (image.depth / 2 + 24 / scale),
         y: image.y - Math.cos(a) * (image.depth / 2 + 24 / scale),
       },
-    ].map((point) => ({ point, kind: "furniture", radius: 9 }));
+    ].map((point) => ({ point, kind: "object", radius: 9 }));
   }
   for (const slab of doc.model.slabs) {
     const ring =

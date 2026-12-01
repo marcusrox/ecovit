@@ -37,10 +37,7 @@ export function drawWallBand(
   ctx.strokeRect(x, y, w, h);
   ctx.restore();
 }
-export function furniturePlacement(
-  element: ImageElement,
-  camera: DrawingCamera,
-) {
+export function objectPlacement(element: ImageElement, camera: DrawingCamera) {
   const width = element.width * camera.scale,
     height = element.depth * camera.scale;
   return {

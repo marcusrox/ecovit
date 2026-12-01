@@ -28,7 +28,7 @@ import {
   hitImageElement,
   resizeElementSide,
   setImageElement,
-  snapFurnitureAngle,
+  snapObjectAngle,
   standardElement,
   validateElement,
 } from "../domain/image-elements";
@@ -47,13 +47,13 @@ import { usePreferences } from "../state/preferences";
 import { useStore } from "../state/store";
 import styles from "../ui/App.module.css";
 import { Icon } from "../ui/Icon";
-import { furniturePlacement } from "./drawing/primitives";
+import { objectPlacement } from "./drawing/primitives";
 import {
-  acquireFurnitureBitmap,
-  furnitureBitmapLevel,
-  setFurnitureSmoothing,
-  type FurnitureBitmap,
-} from "./furniture-bitmaps";
+  acquireObjectImageBitmap,
+  objectBitmapLevel,
+  setObjectSmoothing,
+  type ObjectImageBitmap,
+} from "./object-bitmaps";
 
 type Camera = { x: number; y: number; scale: number };
 export function ObjectBitmap({
@@ -71,12 +71,12 @@ export function ObjectBitmap({
 }) {
   const [failed, setFailed] = useState(false);
   const url = elementUrl(element, assets),
-    [bitmap, setBitmap] = useState<FurnitureBitmap | null>(null);
+    [bitmap, setBitmap] = useState<ObjectImageBitmap | null>(null);
   useEffect(() => {
     let live = true;
     setBitmap(null);
     setFailed(false);
-    const resource = acquireFurnitureBitmap(url);
+    const resource = acquireObjectImageBitmap(url);
     void resource.promise
       .then((i) => {
         if (live) setBitmap(i);
@@ -87,7 +87,7 @@ export function ObjectBitmap({
           useStore
             .getState()
             .notify(
-              "Não foi possível carregar a imagem do mobiliário. Reabra o projeto para tentar novamente.",
+              "Não foi possível carregar a imagem do objeto. Reabra o projeto para tentar novamente.",
             );
       });
     return () => {
@@ -104,18 +104,18 @@ export function ObjectBitmap({
   const width = element.width * camera.scale;
   const height = element.depth * camera.scale;
   const ratio = Konva.pixelRatio || window.devicePixelRatio || 1;
-  const level = furnitureBitmapLevel(bitmap, width * ratio, height * ratio);
+  const level = objectBitmapLevel(bitmap, width * ratio, height * ratio);
   return (
     <KonvaImage
       image={level.image}
       crop={level.crop}
-      {...furniturePlacement(element, camera)}
+      {...objectPlacement(element, camera)}
       opacity={ghost ? 0.65 : 1}
     />
   );
 }
 
-export function ImageCatalog({
+export function ObjectCatalog({
   close,
   select,
 }: {
@@ -194,15 +194,15 @@ export function ImageCatalog({
   return (
     <dialog
       ref={ref}
-      className={styles.furnitureDialog}
-      aria-labelledby="furniture-title"
+      className={styles.objectDialog}
+      aria-labelledby="object-title"
       onCancel={(e) => {
         e.preventDefault();
         close();
       }}
     >
-      <div className={styles.furnitureHeader}>
-        <h2 id="furniture-title">Mobiliários</h2>
+      <div className={styles.objectHeader}>
+        <h2 id="object-title">Biblioteca de objetos</h2>
         <button
           className={styles.iconButton}
           aria-label="Fechar catálogo"
@@ -222,7 +222,7 @@ export function ImageCatalog({
           placeholder="Nome do item"
         />
       </label>
-      <div className={styles.furnitureTabs} aria-label="Categorias">
+      <div className={styles.objectTabs} aria-label="Categorias">
         {imageCategories.map((c) => (
           <button
             key={c}
@@ -236,7 +236,7 @@ export function ImageCatalog({
           </button>
         ))}
       </div>
-      <div className={styles.furnitureGrid}>
+      <div className={styles.objectGrid}>
         {imageCatalog
           .filter((i) =>
             query
@@ -261,7 +261,7 @@ export function ImageCatalog({
         !imageCatalog.some((i) =>
           normalize(i.name + " " + i.category).includes(normalize(query)),
         ) && <p>Nenhum item encontrado.</p>}
-      <p className={styles.furnitureNote}>
+      <p className={styles.objectNote}>
         Dimensões genéricas e editáveis. Escolha um item e clique na Planta para
         posicionar.
       </p>
@@ -290,7 +290,7 @@ export function ImageCatalog({
         </label>
         {loading && <p role="status">Validando imagem…</p>}
         {source && (
-          <div className={styles.furnitureUpload}>
+          <div className={styles.objectUpload}>
             <img
               src={`data:${source.mime};base64,${source.data}`}
               alt="Prévia da imagem personalizada"
@@ -301,7 +301,7 @@ export function ImageCatalog({
           </div>
         )}
         {!!assets.length && (
-          <div className={styles.furnitureCustom}>
+          <div className={styles.objectCustom}>
             {assets.map((a) => (
               <button key={a.id} onClick={() => insertCustom(a)}>
                 <img src={`data:${a.mime};base64,${a.data}`} alt="" />
@@ -310,7 +310,7 @@ export function ImageCatalog({
             ))}
           </div>
         )}
-        <p className={styles.furnitureNote}>
+        <p className={styles.objectNote}>
           Uploads são incorporados ao projeto e ao arquivo .ecovit. Até 10 MiB e
           16 megapixels por imagem.
         </p>
@@ -371,7 +371,7 @@ export function ImageElementProperties({ doc }: { doc: LocalProject }) {
         throw new Error("Informe nome e rotação válidos.");
       validateElement(next, doc.model.customImageAssets);
       setError("");
-      await useStore.getState().commit(setImageElement(doc, next), "furniture");
+      await useStore.getState().commit(setImageElement(doc, next), "object");
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -382,16 +382,16 @@ export function ImageElementProperties({ doc }: { doc: LocalProject }) {
         className={`${styles.reopen} ${styles.iconText}`}
         onClick={() => setCollapsed(false)}
       >
-        Propriedade do mobiliário <Icon name="left" />
+        Propriedades do objeto <Icon name="left" />
       </button>
     );
   return (
     <aside
-      className={`${styles.properties} ${styles.furnitureProperties}`}
-      aria-label="Propriedades do mobiliário"
+      className={`${styles.properties} ${styles.objectProperties}`}
+      aria-label="Propriedades do objeto"
     >
       <div className={styles.panelTitle}>
-        <span>PROPRIEDADE DO MOBILIÁRIO</span>
+        <span>PROPRIEDADES DO OBJETO</span>
         <button
           aria-label="Recolher propriedades"
           className={styles.iconButton}
@@ -406,7 +406,7 @@ export function ImageElementProperties({ doc }: { doc: LocalProject }) {
       <fieldset disabled={busy || readonly}>
         <section
           className={styles.propertyGroup}
-          aria-label="Identificação do mobiliário"
+          aria-label="Identificação do objeto"
         >
           <label>
             Nome
@@ -419,7 +419,7 @@ export function ImageElementProperties({ doc }: { doc: LocalProject }) {
         </section>
         <section
           className={styles.propertyGroup}
-          aria-label="Dimensões e rotação do mobiliário"
+          aria-label="Dimensões e rotação do objeto"
         >
           <h3>Dimensões e rotação</h3>
           <label>
@@ -454,7 +454,7 @@ export function ImageElementProperties({ doc }: { doc: LocalProject }) {
           <Icon name="apply" />
           Aplicar imagem
         </button>
-        <div className={styles.furnitureActions}>
+        <div className={styles.objectActions}>
           {(["flipX", "flipY"] as const).map((axis) => (
             <button
               key={axis}
@@ -482,7 +482,7 @@ export function ImageElementProperties({ doc }: { doc: LocalProject }) {
                   .getState()
                   .commit(
                     setImageElement(doc, { ...e, [axis]: !e[axis] }),
-                    "furniture",
+                    "object",
                   )
                   .then(() =>
                     requestAnimationFrame(() => {
@@ -517,7 +517,7 @@ export function ImageElementProperties({ doc }: { doc: LocalProject }) {
                 validateElement(next, doc.model.customImageAssets);
                 void useStore
                   .getState()
-                  .commit(setImageElement(doc, next), "furniture");
+                  .commit(setImageElement(doc, next), "object");
                 useStore.getState().choose(next.id);
               } catch (err) {
                 setError(String(err));
@@ -534,7 +534,7 @@ export function ImageElementProperties({ doc }: { doc: LocalProject }) {
             onClick={() => {
               void useStore
                 .getState()
-                .commit(setImageElement(doc, null, e.id), "furniture");
+                .commit(setImageElement(doc, null, e.id), "object");
               useStore.getState().choose(null);
             }}
           >
@@ -542,7 +542,7 @@ export function ImageElementProperties({ doc }: { doc: LocalProject }) {
           </button>
         </div>
       </fieldset>
-      <p className={`${styles.furnitureNote} ${styles.propertyInfo}`}>
+      <p className={`${styles.objectNote} ${styles.propertyInfo}`}>
         Cantos mantêm a proporção atual. Alças quadradas ajustam só largura ou
         profundidade e podem deformar a imagem. Arraste o corpo para mover.
         Dimensões genéricas, sem validação física.
@@ -559,8 +559,7 @@ export function useImageElements(
   host: RefObject<HTMLDivElement | null>,
   setTool: (tool: Tool) => void,
 ) {
-  const { select, mode, busy, readonly, furnitureDraft, imageDraft } =
-    useStore();
+  const { select, mode, busy, readonly, objectDraft, imageDraft } = useStore();
   const bitmapLayer = useRef<Konva.Layer>(null);
   const [loaded, setLoaded] = useState<Record<string, boolean>>({});
   const bitmapReady = useCallback((id: string) => {
@@ -572,12 +571,12 @@ export function useImageElements(
   useLayoutEffect(() => {
     const layer = bitmapLayer.current;
     if (!layer) return;
-    const apply = () => setFurnitureSmoothing(layer, highQuality);
-    layer.on("beforeDraw.furnitureQuality", apply);
+    const apply = () => setObjectSmoothing(layer, highQuality);
+    layer.on("beforeDraw.objectQuality", apply);
     apply();
     layer.batchDraw();
     return () => {
-      layer.off("beforeDraw.furnitureQuality", apply);
+      layer.off("beforeDraw.objectQuality", apply);
     };
   }, [highQuality, mode]);
   const [preview, setPreviewState] = useState<ImageElement | null>(null),
@@ -594,8 +593,8 @@ export function useImageElements(
     corner?: number;
   } | null>(null);
   const draft =
-    furnitureDraft?.element.floorId === doc.viewFloorId && tool === "furniture"
-      ? furnitureDraft
+    objectDraft?.element.floorId === doc.viewFloorId && tool === "object"
+      ? objectDraft
       : null;
   const active = doc.model.imageElements.find((e) => e.id === select),
     shown = preview ?? active;
@@ -618,7 +617,7 @@ export function useImageElements(
   useEffect(() => {
     const blur = () => {
       cancel();
-      useStore.getState().inspect({ furnitureDraft: null });
+      useStore.getState().inspect({ objectDraft: null });
     };
     const key = (e: KeyboardEvent) => {
       if (
@@ -663,7 +662,7 @@ export function useImageElements(
     else if (g.kind === "rotate")
       setPreview({
         ...e,
-        angle: snapFurnitureAngle(
+        angle: snapObjectAngle(
           (Math.atan2(p.y - e.y, p.x - e.x) * 180) / Math.PI + 90,
         ),
       });
@@ -709,7 +708,7 @@ export function useImageElements(
         validateElement(next, assets);
         void useStore
           .getState()
-          .commit(setImageElement(candidate, next), "furniture")
+          .commit(setImageElement(candidate, next), "object")
           .then(() => {
             const s = useStore.getState();
             if (s.doc?.model.imageElements.some((e) => e.id === next.id)) {
@@ -792,7 +791,7 @@ export function useImageElements(
       if (e)
         try {
           validateElement(e, doc.model.customImageAssets);
-          void useStore.getState().commit(setImageElement(doc, e), "furniture");
+          void useStore.getState().commit(setImageElement(doc, e), "object");
         } catch (err) {
           useStore
             .getState()

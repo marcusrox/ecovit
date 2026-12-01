@@ -90,7 +90,7 @@ export function PreferencesDialog({ close }: { close: () => void }) {
               aria-labelledby="preferences-images-title"
             >
               <div className={styles.settingsCardHeading}>
-                <h3 id="preferences-images-title">Imagens dos mobiliários</h3>
+                <h3 id="preferences-images-title">Imagens dos objetos</h3>
               </div>
               <div className={styles.preferencesOptions}>
                 <label>

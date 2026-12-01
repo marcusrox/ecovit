@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
 import { imageCatalog, catalogUrl } from "../src/domain/image-catalog";
 import { standardElement } from "../src/domain/image-elements";
-import crops from "../src/editor/furniture-crops.json";
+import crops from "../src/editor/object-crops.json";
 
 const rendered = vi.hoisted(() => ({
   bitmap: {
@@ -33,10 +33,10 @@ vi.mock("react-konva", () => ({
   Layer: () => null,
   Line: () => null,
 }));
-vi.mock("../src/editor/furniture-bitmaps", () => ({
-  acquireFurnitureBitmap: vi.fn(),
-  furnitureBitmapLevel: rendered.level,
-  setFurnitureSmoothing: vi.fn(),
+vi.mock("../src/editor/object-bitmaps", () => ({
+  acquireObjectImageBitmap: vi.fn(),
+  objectBitmapLevel: rendered.level,
+  setObjectSmoothing: vi.fn(),
 }));
 import { ObjectBitmap } from "../src/editor/ImageElements";
 

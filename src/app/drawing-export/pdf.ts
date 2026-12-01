@@ -16,7 +16,7 @@ import {
   type Resources,
   type DrawingBounds,
 } from "../../editor/drawing/scene";
-import { acquireFurnitureBitmap } from "../../editor/furniture-bitmaps";
+import { acquireObjectImageBitmap } from "../../editor/object-bitmaps";
 import { elementUrl } from "../../domain/image-elements";
 import { decodeReference } from "../../domain/reference-image";
 import { resetAnnotationLayouts } from "../../editor/drawing/annotation-layout";
@@ -75,8 +75,8 @@ export async function generateDrawingPdf(
   const prepared = preparePages(doc, options),
     { local, width, height, drawings } = prepared;
   const floor = local.model.floors[0];
-  const held: ReturnType<typeof acquireFurnitureBitmap>[] = [];
-  const resources: Resources = { furniture: new Map() };
+  const held: ReturnType<typeof acquireObjectImageBitmap>[] = [];
+  const resources: Resources = { object: new Map() };
   const check = () => {
     if (signal.aborted)
       throw new DOMException("Geração cancelada.", "AbortError");
@@ -103,13 +103,13 @@ export async function generateDrawingPdf(
       );
     }
     if (options.content !== "course") {
-      if (options.furniture)
+      if (options.object)
         for (const element of local.model.imageElements) {
           const url = elementUrl(element, local.model.customImageAssets);
-          if (resources.furniture.has(url)) continue;
-          const resource = acquireFurnitureBitmap(url);
+          if (resources.object.has(url)) continue;
+          const resource = acquireObjectImageBitmap(url);
           held.push(resource);
-          resources.furniture.set(url, await resource.promise);
+          resources.object.set(url, await resource.promise);
           check();
         }
       if (options.image && local.model.referenceImages[0])
@@ -123,7 +123,7 @@ export async function generateDrawingPdf(
       mode: d.mode,
       course: d.course,
       labels,
-      furniture: options.furniture,
+      object: options.object,
       terrain: options.terrain,
       image: options.image,
     }));

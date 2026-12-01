@@ -4,7 +4,7 @@ import sharp from "sharp";
 
 // Use the same alpha > 8 bounds as the browser, once per immutable catalog art.
 const directory = new URL("../public/catalog/m10/", import.meta.url);
-const target = new URL("../src/editor/furniture-crops.json", import.meta.url);
+const target = new URL("../src/editor/object-crops.json", import.meta.url);
 const crops = {};
 for (const name of (await readdir(directory))
   .filter((n) => n.endsWith(".png"))
@@ -37,7 +37,7 @@ const output = JSON.stringify(crops, null, 2) + "\n";
 if (process.argv.includes("--check")) {
   if ((await readFile(target, "utf8")) !== output)
     throw new Error(
-      "Recortes desatualizados. Execute node scripts/generate-furniture-crops.mjs.",
+      "Recortes desatualizados. Execute node scripts/generate-object-crops.mjs.",
     );
   console.log(
     `${Object.keys(crops).length} recortes conferidos contra os pixels originais.`,

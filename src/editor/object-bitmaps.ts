@@ -1,13 +1,13 @@
 import type { Layer } from "konva/lib/Layer";
-import catalogCrops from "./furniture-crops.json";
+import catalogCrops from "./object-crops.json";
 
 type Crop = { x: number; y: number; width: number; height: number };
 type Level = { image: HTMLImageElement | HTMLCanvasElement; crop: Crop };
-export type FurnitureBitmap = { crop: Crop; levels: Level[] };
+export type ObjectImageBitmap = { crop: Crop; levels: Level[] };
 type CacheEntry = {
   users: number;
-  promise: Promise<FurnitureBitmap>;
-  bitmap?: FurnitureBitmap;
+  promise: Promise<ObjectImageBitmap>;
+  bitmap?: ObjectImageBitmap;
 };
 const crops: Readonly<Record<string, Crop>> = catalogCrops;
 const cache = new Map<string, CacheEntry>();
@@ -15,7 +15,7 @@ const cache = new Map<string, CacheEntry>();
 const MAX_IDLE_BYTES = 192 * 1024 * 1024;
 const MAX_IDLE_ENTRIES = 32;
 
-function bitmapBytes(bitmap: FurnitureBitmap) {
+function bitmapBytes(bitmap: ObjectImageBitmap) {
   return bitmap.levels.reduce(
     (bytes, { image }) =>
       bytes +
@@ -42,7 +42,7 @@ function trimIdle() {
   }
 }
 
-async function load(url: string): Promise<FurnitureBitmap> {
+async function load(url: string): Promise<ObjectImageBitmap> {
   const image = new Image();
   image.src = url;
   await image.decode();
@@ -86,7 +86,7 @@ async function load(url: string): Promise<FurnitureBitmap> {
 }
 
 // Public immutable catalog art survives unmounting; private uploads do not.
-export function acquireFurnitureBitmap(url: string) {
+export function acquireObjectImageBitmap(url: string) {
   let entry = cache.get(url);
   if (!entry) {
     const created: CacheEntry = { users: 0, promise: load(url) };
@@ -122,8 +122,8 @@ export function acquireFurnitureBitmap(url: string) {
   };
 }
 
-export function furnitureBitmapLevel(
-  bitmap: FurnitureBitmap,
+export function objectBitmapLevel(
+  bitmap: ObjectImageBitmap,
   width: number,
   height: number,
 ): Level {
@@ -133,7 +133,7 @@ export function furnitureBitmapLevel(
       crop = current.crop;
     const w = Math.max(1, Math.ceil(crop.width / 2)),
       h = Math.max(1, Math.ceil(crop.height / 2));
-    // Keep enough physical pixels on BOTH axes, including stretched furniture.
+    // Keep enough physical pixels on BOTH axes, including stretched object.
     if ((w === crop.width && h === crop.height) || w < width || h < height)
       return current;
     if (!bitmap.levels[index + 1]) {
@@ -163,7 +163,7 @@ export function furnitureBitmapLevel(
   }
 }
 
-export function setFurnitureSmoothing(layer: Layer, high: boolean) {
+export function setObjectSmoothing(layer: Layer, high: boolean) {
   const context = layer.getCanvas().getContext()._context;
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = high ? "high" : "low";

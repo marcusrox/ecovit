@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import crops from "../src/editor/furniture-crops.json";
+import crops from "../src/editor/object-crops.json";
 
 const urls = Object.keys(crops);
 let imageSize = 1024;
@@ -31,8 +31,8 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 it("reusa recorte, imagem e níveis após fechar e reabrir; liberações repetidas não descartam outro usuário", async () => {
-  const { acquireFurnitureBitmap: acquire, furnitureBitmapLevel: level } =
-    await import("../src/editor/furniture-bitmaps");
+  const { acquireObjectImageBitmap: acquire, objectBitmapLevel: level } =
+    await import("../src/editor/object-bitmaps");
   const first = acquire(urls[0]);
   const second = acquire(urls[0]);
   const bitmap = await first.promise;
@@ -51,8 +51,8 @@ it("reusa recorte, imagem e níveis após fechar e reabrir; liberações repetid
 });
 
 it("não retém bytes privados depois da última liberação", async () => {
-  const { acquireFurnitureBitmap: acquire } =
-    await import("../src/editor/furniture-bitmaps");
+  const { acquireObjectImageBitmap: acquire } =
+    await import("../src/editor/object-bitmaps");
   const url = "data:image/png;base64,private";
   const first = acquire(url);
   const concurrent = acquire(url);
@@ -67,8 +67,8 @@ it("não retém bytes privados depois da última liberação", async () => {
 });
 
 it("falha de decode permite nova tentativa sem exigir fechar todos os usuários", async () => {
-  const { acquireFurnitureBitmap: acquire } =
-    await import("../src/editor/furniture-bitmaps");
+  const { acquireObjectImageBitmap: acquire } =
+    await import("../src/editor/object-bitmaps");
   decode = () => Promise.reject(new Error("decode failed"));
   const failed = acquire(urls[0]);
   await expect(failed.promise).rejects.toThrow("decode failed");
@@ -81,8 +81,8 @@ it("falha de decode permite nova tentativa sem exigir fechar todos os usuários"
 });
 
 it("carga abandonada não volta ao cache ao terminar depois de outra aquisição", async () => {
-  const { acquireFurnitureBitmap: acquire } =
-    await import("../src/editor/furniture-bitmaps");
+  const { acquireObjectImageBitmap: acquire } =
+    await import("../src/editor/object-bitmaps");
   let finish!: () => void;
   decode = () =>
     new Promise<void>((resolve) => {
@@ -100,8 +100,8 @@ it("carga abandonada não volta ao cache ao terminar depois de outra aquisição
 });
 
 it("descarta os recursos ociosos menos recentes, preservando recursos ainda em uso", async () => {
-  const { acquireFurnitureBitmap: acquire } =
-    await import("../src/editor/furniture-bitmaps");
+  const { acquireObjectImageBitmap: acquire } =
+    await import("../src/editor/object-bitmaps");
   const pinned = acquire(urls[0]);
   await pinned.promise;
   const entries = [];
@@ -119,8 +119,8 @@ it("descarta os recursos ociosos menos recentes, preservando recursos ainda em u
 });
 
 it("limita a estimativa RGBA ociosa, incluindo os níveis reduzidos", async () => {
-  const { acquireFurnitureBitmap: acquire } =
-    await import("../src/editor/furniture-bitmaps");
+  const { acquireObjectImageBitmap: acquire } =
+    await import("../src/editor/object-bitmaps");
   imageSize = 4096;
   const entries = [];
   for (const url of urls.slice(0, 4)) {

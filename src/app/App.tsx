@@ -15,7 +15,7 @@ import { FloorControls } from "./Floors";
 import { FloorReinforcement } from "./FloorReinforcement";
 import { PreferencesDialog } from "./Preferences";
 import { MeasurementProperties } from "../editor/Measurements";
-import { ImageCatalog, ImageElementProperties } from "../editor/ImageElements";
+import { ObjectCatalog, ImageElementProperties } from "../editor/ImageElements";
 import { setImageElement } from "../domain/image-elements";
 import { measurementText } from "../domain/measurements";
 import {
@@ -455,12 +455,12 @@ function Properties({
       <details>
         <summary>Como usar o editor</summary>
         <p>
-          Mobiliários: escolha no catálogo e clique na Planta. Arraste para
-          mover; os quatro cantos preservam a proporção atual. As duas alças
-          quadradas ajustam largura ou profundidade separadamente; o controle
-          circular externo gira. Ajuste dimensões em cm nas propriedades. Escape
-          cancela. Uploads são incorporados ao .ecovit; imagens padrão usam o
-          catálogo do aplicativo.
+          Objetos: escolha no catálogo e clique na Planta. Arraste para mover;
+          os quatro cantos preservam a proporção atual. As duas alças quadradas
+          ajustam largura ou profundidade separadamente; o controle circular
+          externo gira. Ajuste dimensões em cm nas propriedades. Escape cancela.
+          Uploads são incorporados ao .ecovit; imagens padrão usam o catálogo do
+          aplicativo.
         </p>
         <p>
           Terreno: clique nos pontos livres e no primeiro para fechar. O trecho
@@ -563,7 +563,7 @@ function EditorApp() {
     };
   }, [openingProjectId]);
   const [tool, setTool] = useState<Tool>("select"),
-    [furnitureCatalog, setFurnitureCatalog] = useState(false),
+    [objectCatalog, setObjectCatalog] = useState(false),
     [settings, setSettings] = useState(false),
     [preferences, setPreferences] = useState(false),
     [diagnostics, setDiagnostics] = useState(false),
@@ -612,7 +612,7 @@ function EditorApp() {
       imageDraft: null,
       imageOpacity: null,
       imageRequest: null,
-      furnitureDraft: null,
+      objectDraft: null,
       terrainDraft: null,
       terrainEditing: false,
     });
@@ -715,7 +715,7 @@ function EditorApp() {
           s.imageDraft ||
           s.slabDraft ||
           s.slabEditing ||
-          s.furnitureDraft ||
+          s.objectDraft ||
           s.terrainDraft ||
           s.terrainEditing
         )
@@ -723,7 +723,7 @@ function EditorApp() {
         if (deleteTextSelection()) return;
         if (s.pendingOpening) s.inspect({ pendingOpening: null });
         else if (s.doc.model.imageElements.some((i) => i.id === s.select)) {
-          void s.commit(setImageElement(s.doc, null, s.select), "furniture");
+          void s.commit(setImageElement(s.doc, null, s.select), "object");
         } else if (
           s.doc.model.terrain?.compass &&
           compassSelectionId(s.doc.model.terrain) === s.select
@@ -1478,9 +1478,9 @@ function EditorApp() {
                 {mode === "plan" && (
                   <button
                     className={`${styles.iconText} ${styles.toolButton}`}
-                    aria-label="Mobiliários"
-                    title="Mobiliários"
-                    data-tooltip="Mobiliários"
+                    aria-label="Objetos"
+                    title="Adicionar móveis, equipamentos, vegetação e outros objetos à planta"
+                    data-tooltip="Adicionar móveis, equipamentos, vegetação e outros objetos à planta"
                     disabled={busy || readonly}
                     onClick={() => {
                       changeTool("select");
@@ -1489,11 +1489,11 @@ function EditorApp() {
                         slabEditing: false,
                         pendingOpening: null,
                       });
-                      setFurnitureCatalog(true);
+                      setObjectCatalog(true);
                     }}
                   >
-                    <Icon name="furniture" />
-                    <span className={styles.toolButtonLabel}>Mobiliários</span>
+                    <Icon name="object" />
+                    <span className={styles.toolButtonLabel}>Objetos</span>
                   </button>
                 )}
                 {mode === "plan" && (
@@ -1600,7 +1600,7 @@ function EditorApp() {
                         </option>
                       )}
                       {!!editingDoc!.model.imageElements.length && (
-                        <optgroup label="Mobiliários">
+                        <optgroup label="Objetos">
                           {editingDoc!.model.imageElements.map((e) => (
                             <option key={e.id} value={e.id}>
                               {e.name}
@@ -1961,14 +1961,14 @@ function EditorApp() {
           close={() => setSettings(false)}
         />
       )}
-      {furnitureCatalog && doc && (
-        <ImageCatalog
-          close={() => setFurnitureCatalog(false)}
+      {objectCatalog && doc && (
+        <ObjectCatalog
+          close={() => setObjectCatalog(false)}
           select={(element, asset) => {
-            changeTool("furniture");
+            changeTool("object");
             useStore.getState().choose(null);
-            useStore.getState().inspect({ furnitureDraft: { element, asset } });
-            setFurnitureCatalog(false);
+            useStore.getState().inspect({ objectDraft: { element, asset } });
+            setObjectCatalog(false);
           }}
         />
       )}
