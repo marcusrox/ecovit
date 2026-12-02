@@ -1,5 +1,5 @@
 import { bounds, type Project, type Point, type Opening } from "./project";
-import { roofFaces, validateRoof } from "./roofs";
+import { roofBounds, roofFaces, validateRoof } from "./roofs";
 import { validateSlab } from "./slabs";
 import { validateTerrain } from "./terrain";
 import { orientationCount } from "./opening-appearance";
@@ -19,6 +19,15 @@ export type ViewSurface = {
   holes: Point[][];
   depth: number;
   textureOrigin?: Point;
+  normalThickness?: number;
+  outerEdges?: boolean[];
+  textureProjection?: {
+    origin: Point;
+    across: Point;
+    down: Point;
+    width: number;
+    length: number;
+  };
 };
 export type ViewPart = (ViewBox | ViewSurface) & {
   id: string;
@@ -286,7 +295,11 @@ export function constructionView(doc: Project) {
       const floor = floors.get(roof.floorId);
       if (!floor) throw Error();
       validateRoof(roof, floor.level);
-      for (const face of roofFaces(roof))
+      const cover = roof.covering?.type;
+      const thickness = cover === "metal" || cover === "ceramic" ? 1000 : 500;
+      const box = roofBounds(roof);
+      for (const face of roofFaces(roof)) {
+        const slope = Math.hypot(face.a, face.b);
         parts.push({
           kind: "surface",
           id: `${roof.id}:${face.side}`,
@@ -295,8 +308,27 @@ export function constructionView(doc: Project) {
           material: `roof-${roof.covering?.type ?? "other"}`,
           points: face.points.map((p) => ({ ...p, z: p.z + floor.level })),
           holes: [],
-          depth: 0,
+          depth: thickness * Math.hypot(1, face.a, face.b),
+          normalThickness: thickness,
+          outerEdges: face.points.map((p, i) => {
+            const q = face.points[(i + 1) % face.points.length];
+            return (
+              (p.x === q.x && (p.x === box.x || p.x === box.x + box.width)) ||
+              (p.y === q.y && (p.y === box.y || p.y === box.y + box.height))
+            );
+          }),
+          textureProjection: {
+            origin: { x: roof.x, y: roof.y },
+            across: { x: face.b / slope, y: -face.a / slope },
+            down: {
+              x: (-face.a / slope) * Math.hypot(1, slope),
+              y: (-face.b / slope) * Math.hypot(1, slope),
+            },
+            width: 6000,
+            length: cover === "ceramic" ? 12000 : 6000,
+          },
         });
+      }
     } catch {
       issues.push(`${roof.name}: geometria incompatível; telhado omitido.`);
     }

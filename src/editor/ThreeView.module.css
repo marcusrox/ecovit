@@ -28,15 +28,22 @@
   align-self: flex-start;
 }
 .notice {
-  position: absolute;
-  bottom: 12px;
-  left: 12px;
-  right: 12px;
   pointer-events: none;
-  background: #fffffff0;
-  border-radius: 6px;
-  padding: 8px 12px;
-  font-size: 12px;
+  flex: 0 1 auto;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: #526656;
+  background: #f8faf5dc;
+  border-radius: 4px;
+  padding: 4px 6px;
+  font-size: 11px;
+}
+.bottom {
+  flex-wrap: wrap;
+}
+.bottom > :last-child {
+  margin-left: auto;
+  flex-shrink: 0;
 }
 .panel {
   width: 250px;

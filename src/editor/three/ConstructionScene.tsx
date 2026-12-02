@@ -37,7 +37,9 @@ import {
 import type { ViewCamera } from "../ThreeView";
 import styles from "../ThreeView.module.css";
 import { Icon } from "../../ui/Icon";
+import ui from "../../ui/App.module.css";
 import { terrainTexture, TERRAIN_TILE_WORLD } from "../terrain-textures";
+import { roofTexture } from "./roof-textures";
 
 type Action =
   | "fit"
@@ -152,10 +154,52 @@ export function constructionGeometry(
   if (part.category === "roofs") {
     const g = new BufferGeometry(),
       points = part.points.map((p) => viewPoint([p.x, p.y, p.z], origin)),
-      positions: number[] = [];
-    for (let i = 1; i < points.length - 1; i++)
-      positions.push(...points[0], ...points[i], ...points[i + 1]);
+      lower = part.points.map((p) =>
+        viewPoint([p.x, p.y, p.z - part.depth], origin),
+      ),
+      positions: number[] = [],
+      uvs: number[] = [];
+    const coordinates = part.points.map((p) => {
+      const t = part.textureProjection;
+      if (!t) return [0, 0];
+      const dx = p.x - t.origin.x,
+        dy = p.y - t.origin.y;
+      return [
+        (dx * t.across.x + dy * t.across.y) / t.width,
+        (dx * t.down.x + dy * t.down.y) / t.length,
+      ];
+    });
+    const triangle = (
+      vertices: number[][],
+      a: number,
+      b: number,
+      c: number,
+    ) => {
+      positions.push(...vertices[a], ...vertices[b], ...vertices[c]);
+      uvs.push(...coordinates[a], ...coordinates[b], ...coordinates[c]);
+    };
+    for (let i = 1; i < points.length - 1; i++) triangle(points, 0, i, i + 1);
+    const topCount = positions.length / 3;
+    g.addGroup(0, topCount, 0);
+    if (part.depth > 0) {
+      for (let i = 1; i < lower.length - 1; i++) triangle(lower, 0, i + 1, i);
+      for (let i = 0; i < points.length; i++) {
+        if (!part.outerEdges?.[i]) continue;
+        const j = (i + 1) % points.length;
+        positions.push(
+          ...points[i],
+          ...lower[i],
+          ...lower[j],
+          ...points[i],
+          ...lower[j],
+          ...points[j],
+        );
+        uvs.push(0, 1, 0, 0, 1, 0, 0, 1, 1, 0, 1, 1);
+      }
+      g.addGroup(topCount, positions.length / 3 - topCount, 1);
+    }
     g.setAttribute("position", new Float32BufferAttribute(positions, 3));
+    g.setAttribute("uv", new Float32BufferAttribute(uvs, 2));
     g.computeVertexNormals();
     return g;
   }
@@ -188,12 +232,14 @@ function Part({
   base,
   brick,
   terrain,
+  roofMaps,
 }: {
   part: ViewPart;
   origin: Origin;
   base: Project["project"]["base"];
   brick: CanvasTexture;
   terrain: CanvasTexture | null;
+  roofMaps: Record<string, CanvasTexture | null>;
 }) {
   const g = useMemo(
     () => constructionGeometry(part, origin, base),
@@ -213,37 +259,57 @@ function Part({
       position={position}
       userData={{ entity: part.id, category: part.category }}
     >
-      <meshStandardMaterial
-        color={
-          part.material === "brick" || part.category === "terrain"
-            ? "#ffffff"
-            : (colors[part.material] ?? "#b9b9af")
-        }
-        map={
-          part.material === "brick"
-            ? brick
-            : part.category === "terrain"
-              ? terrain
-              : null
-        }
-        side={DoubleSide}
-        roughness={
-          part.material.includes("metal") || part.material === "aluminium"
-            ? 0.4
-            : 0.9
-        }
-        metalness={
-          part.material.includes("metal") || part.material === "aluminium"
-            ? 0.5
-            : 0
-        }
-        transparent={part.material === "glass"}
-        opacity={part.material === "glass" ? 0.45 : 1}
-        depthWrite={part.material !== "glass"}
-        polygonOffset={part.category === "terrain"}
-        polygonOffsetFactor={part.category === "terrain" ? 2 : 0}
-        polygonOffsetUnits={part.category === "terrain" ? 2 : 0}
-      />
+      {part.category === "terrain" ? (
+        <meshBasicMaterial
+          color="#ffffff"
+          map={terrain}
+          toneMapped={false}
+          side={DoubleSide}
+          polygonOffset
+          polygonOffsetFactor={2}
+          polygonOffsetUnits={2}
+        />
+      ) : part.category === "roofs" ? (
+        <>
+          <meshStandardMaterial
+            attach="material-0"
+            color={roofMaps[part.material] ? "#ffffff" : colors[part.material]}
+            map={roofMaps[part.material] ?? null}
+            side={DoubleSide}
+            roughness={part.material === "roof-metal" ? 0.4 : 0.9}
+            metalness={part.material === "roof-metal" ? 0.5 : 0}
+          />
+          <meshStandardMaterial
+            attach="material-1"
+            color={colors[part.material]}
+            side={DoubleSide}
+            roughness={0.9}
+          />
+        </>
+      ) : (
+        <meshStandardMaterial
+          color={
+            part.material === "brick"
+              ? "#ffffff"
+              : (colors[part.material] ?? "#b9b9af")
+          }
+          map={part.material === "brick" ? brick : null}
+          side={DoubleSide}
+          roughness={
+            part.material.includes("metal") || part.material === "aluminium"
+              ? 0.4
+              : 0.9
+          }
+          metalness={
+            part.material.includes("metal") || part.material === "aluminium"
+              ? 0.5
+              : 0
+          }
+          transparent={part.material === "glass"}
+          opacity={part.material === "glass" ? 0.45 : 1}
+          depthWrite={part.material !== "glass"}
+        />
+      )}
     </mesh>
   );
 }
@@ -281,11 +347,13 @@ function Navigation({
   origin,
   memory,
   commands,
+  onZoomChange,
 }: {
   parts: ViewPart[];
   origin: Origin;
   memory: RefObject<ViewCamera | null>;
   commands: RefObject<((a: Action) => void) | null>;
+  onZoomChange: Dispatch<SetStateAction<number | null>>;
 }) {
   const { camera, gl, invalidate, size } = useThree();
   const sceneBounds = useMemo(() => boundsFor(parts, origin), [parts, origin]);
@@ -302,6 +370,7 @@ function Navigation({
     controls.minPolarAngle = 0.06;
     controls.maxPolarAngle = Math.PI - 0.06;
     controls.minDistance = 0.1;
+    let referenceDistance = memory.current?.zoomReference ?? 0;
     const fit = () => {
       const b = latest.current.bounds;
       if (b.isEmpty()) return;
@@ -320,6 +389,7 @@ function Navigation({
         .copy(center)
         .add(new Vector3(1, 0.8, 1).normalize().multiplyScalar(distance));
       controls.maxDistance = Math.max(1000, span * 40, distance);
+      referenceDistance = distance;
     };
     const saved = memory.current;
     if (saved) {
@@ -331,6 +401,9 @@ function Navigation({
     // subtract/add rounding of its coordinates when reopening the same view.
     controls.cursor.copy(controls.target);
     const change = () => {
+      const distance = c.position.distanceTo(controls.target);
+      if (referenceDistance <= 0) referenceDistance = distance;
+      onZoomChange(Math.round((referenceDistance / distance) * 1000) / 10);
       const b = latest.current.bounds,
         extent = b.isEmpty() ? 0 : b.getSize(new Vector3()).length();
       const furthest = b.isEmpty()
@@ -354,6 +427,7 @@ function Navigation({
         position: c.position.toArray() as Origin,
         target: controls.target.toArray() as Origin,
         origin: latest.current.origin,
+        zoomReference: referenceDistance,
       };
       gl.domElement.dataset.camera = JSON.stringify(memory.current);
       gl.domElement.dataset.clipping = JSON.stringify(clipping);
@@ -419,7 +493,7 @@ function Navigation({
       orbit.current = null;
       synchronize.current = () => {};
     };
-  }, [camera, gl, invalidate, memory, commands]);
+  }, [camera, gl, invalidate, memory, commands, onZoomChange]);
   useEffect(() => {
     const delta = viewPoint(previousOrigin.current, origin);
     previousOrigin.current = origin;
@@ -478,10 +552,31 @@ export default function ConstructionScene({
     return t;
   }, [terrainMaterial]);
   useEffect(() => () => terrain?.dispose(), [terrain]);
+  const roofKeys = [
+    ...new Set(
+      scene.parts.filter((p) => p.category === "roofs").map((p) => p.material),
+    ),
+  ]
+    .sort()
+    .join("|");
+  const roofMaps = useMemo(
+    () =>
+      Object.fromEntries(
+        roofKeys
+          ? roofKeys.split("|").map((key) => [key, roofTexture(key)])
+          : [],
+      ),
+    [roofKeys],
+  );
+  useEffect(
+    () => () => Object.values(roofMaps).forEach((t) => t?.dispose()),
+    [roofMaps],
+  );
   const commands = useRef<((a: Action) => void) | null>(null);
   const [failed, setFailed] = useState(false),
     [ready, setReady] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [zoomPercent, setZoomPercent] = useState<number | null>(null);
   const update = (key: "roofs" | "slabs" | "terrain", value: boolean) =>
     setVisibility((v) => ({ ...v, [key]: value }));
   const actions: [Action, string][] = [
@@ -489,13 +584,10 @@ export default function ConstructionScene({
     ["right", "Girar à direita"],
     ["up", "Inclinar para cima"],
     ["down", "Inclinar para baixo"],
-    ["in", "Aproximar"],
-    ["out", "Afastar"],
     ["pan-left", "Deslocar à esquerda"],
     ["pan-right", "Deslocar à direita"],
     ["pan-up", "Deslocar para cima"],
     ["pan-down", "Deslocar para baixo"],
-    ["fit", "Enquadrar"],
   ];
   return (
     <>
@@ -532,6 +624,7 @@ export default function ConstructionScene({
               origin={scene.origin}
               memory={cameraMemory}
               commands={commands}
+              onZoomChange={setZoomPercent}
             />
             {parts.map((p) => (
               <Part
@@ -541,22 +634,66 @@ export default function ConstructionScene({
                 base={doc.project.base}
                 brick={brick}
                 terrain={terrain}
+                roofMaps={roofMaps}
               />
             ))}
           </Canvas>
         )}
-        <div className={styles.notice} role="status">
-          {failed
-            ? "Consulta 3D indisponível. Retorne ao 2D para continuar."
-            : scene.issues.length
-              ? "Consulta 3D parcial · Há elementos incompatíveis. Consulte os avisos nos controles 3D."
-              : !scene.parts.length
-                ? "O projeto ainda não tem elementos para mostrar em 3D."
-                : !parts.length
-                  ? "Todos os elementos estão ocultos. Ative a visibilidade no painel."
-                  : !ready
-                    ? "Preparando a cena 3D…"
-                    : "Consulta 3D · Arraste para girar · Roda para zoom · Botão direito para deslocar"}
+        <div className={`${ui.canvasBottom} ${styles.bottom}`}>
+          <div className={styles.notice} role="status">
+            {failed
+              ? "Consulta 3D indisponível. Retorne ao 2D para continuar."
+              : scene.issues.length
+                ? "Consulta 3D parcial · Há elementos incompatíveis. Consulte os avisos nos controles 3D."
+                : !scene.parts.length
+                  ? "O projeto ainda não tem elementos para mostrar em 3D."
+                  : !parts.length
+                    ? "Todos os elementos estão ocultos. Ative a visibilidade no painel."
+                    : !ready
+                      ? "Preparando a cena 3D…"
+                      : "Arraste para girar · Roda: zoom · Botão direito: mover"}
+          </div>
+          <div
+            className={ui.zoom}
+            role="group"
+            aria-label="Zoom da visualização 3D"
+          >
+            <button
+              className={ui.iconButton}
+              disabled={!ready || failed || !parts.length}
+              aria-label="Reduzir zoom"
+              title="Reduzir zoom"
+              data-tooltip="Reduzir zoom"
+              onClick={() => commands.current?.("out")}
+            >
+              <Icon name="minus" />
+            </button>
+            <span
+              data-testid="3d-zoom-percentage"
+              title="100% corresponde ao último enquadramento 3D"
+            >
+              {zoomPercent === null || !ready || failed || !parts.length
+                ? "—"
+                : `${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(zoomPercent)}%`}
+            </span>
+            <button
+              className={ui.iconButton}
+              disabled={!ready || failed || !parts.length}
+              aria-label="Ampliar zoom"
+              title="Ampliar zoom"
+              data-tooltip="Ampliar zoom"
+              onClick={() => commands.current?.("in")}
+            >
+              <Icon name="plus" />
+            </button>
+            <button
+              className={ui.iconText}
+              disabled={!ready || failed || !parts.length}
+              onClick={() => commands.current?.("fit")}
+            >
+              <Icon name="fit" /> Enquadrar
+            </button>
+          </div>
         </div>
       </div>
       {collapsed ? (

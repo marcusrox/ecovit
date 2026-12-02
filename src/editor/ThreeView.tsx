@@ -17,6 +17,7 @@ export type ViewCamera = {
   position: [number, number, number];
   target: [number, number, number];
   origin: [number, number, number];
+  zoomReference?: number;
 };
 class SceneBoundary extends Component<
   { children: ReactNode },

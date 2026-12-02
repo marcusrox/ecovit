@@ -1,6 +1,8 @@
 import { test, expect, type Page } from "./auth";
 import { createProject, makeWall } from "../../src/domain/project";
 import { viewPoint } from "../../src/domain/construction-view";
+import sharp from "sharp";
+import { createHash } from "node:crypto";
 
 async function snapshot(page: Page) {
   return page.evaluate(async () => {
@@ -15,7 +17,7 @@ async function snapshot(page: Page) {
     };
   });
 }
-async function open(page: Page, largeTerrain = false) {
+async function open(page: Page, largeTerrain = false, terrainOnly = false) {
   const doc = createProject("Construção 3D", {
       length: 2500,
       width: 1250,
@@ -91,6 +93,13 @@ async function open(page: Page, largeTerrain = false) {
       { x: -10000, y: 60000 },
     ],
   };
+  if (terrainOnly) {
+    // Camera/layout coverage needs a visible surface, without unrelated brick composition.
+    doc.model.walls = [];
+    doc.model.openings = [];
+    doc.model.slabs = [];
+    doc.model.roofs = [];
+  }
   await page.goto("/");
   if (largeTerrain)
     doc.model.terrain!.contour = [
@@ -154,7 +163,7 @@ test("T-050 navegação, visibilidade e retorno preservam documento e câmera @f
     .getByRole("button", { name: "Girar à direita", exact: true })
     .click();
   await expect(canvas).not.toHaveAttribute("data-camera", initial!);
-  await page.getByRole("button", { name: "Aproximar", exact: true }).click();
+  await page.getByRole("button", { name: "Ampliar zoom", exact: true }).click();
   await page
     .getByRole("button", { name: "Deslocar para cima", exact: true })
     .click();
@@ -313,7 +322,9 @@ test("T-050 zoom próximo após terreno extenso conserva os planos de recorte @f
   await open(page, true);
   const canvas = await enter(page);
   for (let i = 0; i < 45; i++)
-    await page.getByRole("button", { name: "Aproximar", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Ampliar zoom", exact: true })
+      .click();
   const camera = JSON.parse((await canvas.getAttribute("data-camera"))!),
     clipping = JSON.parse((await canvas.getAttribute("data-clipping"))!);
   const distance = Math.hypot(
@@ -380,4 +391,155 @@ test("T-050 aviso parcial persiste com painel recolhido e diagnósticos abrem no
   ).toBeVisible();
   expect((await snapshot(page)).mode).toBe("plan");
   expect((await snapshot(page)).doc).toEqual(before.doc);
+});
+
+test("T-050 terreno acompanha os seis materiais e conserva o verde suave @fluxo", async ({
+  page,
+}) => {
+  const { floor } = await open(page);
+  const images: string[] = [];
+  for (const label of [
+    "Verde suave",
+    "Grama",
+    "Terra",
+    "Areia",
+    "Brita",
+    "Piso intertravado",
+  ]) {
+    await page.getByRole("button", { name: "Terreno", exact: true }).click();
+    await page.getByRole("button", { name: label, exact: true }).click();
+    await expect(
+      page.getByRole("status").filter({ hasText: /^Salvo$/ }),
+    ).toBeVisible();
+    const before = await snapshot(page),
+      canvas = await enter(page);
+    await page
+      .getByRole("checkbox", { name: floor.name, exact: true })
+      .uncheck();
+    await page.getByRole("button", { name: "Enquadrar", exact: true }).click();
+    const png = await canvas.screenshot();
+    images.push(createHash("sha256").update(png).digest("hex"));
+    if (label === "Verde suave") {
+      const meta = await sharp(png).metadata();
+      const pixel = await sharp(png)
+        .extract({
+          left: Math.floor(meta.width! / 2),
+          top: Math.floor(meta.height! / 2),
+          width: 1,
+          height: 1,
+        })
+        .raw()
+        .toBuffer();
+      expect([...pixel.subarray(0, 3)]).toEqual([238, 243, 232]);
+      await page.screenshot({ path: ".tools/terrain-soft-3d.png" });
+    }
+    expect((await snapshot(page)).doc).toEqual(before.doc);
+    await page
+      .getByRole("button", { name: "Voltar ao 2D", exact: true })
+      .click();
+  }
+  expect(new Set(images).size).toBe(6);
+});
+
+test("T-050 coberturas apresentam padrões distintos no 3D @fluxo", async ({
+  page,
+}) => {
+  await open(page);
+  const images: string[] = [];
+  for (const type of ["sandwich", "fiber-cement", "metal", "ceramic"]) {
+    await page.getByRole("button", { name: "Telhado", exact: true }).click();
+    const roof = (await snapshot(page)).doc.model.roofs[0];
+    await page
+      .getByLabel("Telhado selecionado", { exact: true })
+      .selectOption(roof.id);
+    await page
+      .getByLabel("Tipo de cobertura", { exact: true })
+      .selectOption(type);
+    await page
+      .getByRole("button", { name: "Aplicar alterações", exact: true })
+      .click();
+    await expect(
+      page.getByRole("status").filter({ hasText: /^Salvo$/ }),
+    ).toBeVisible();
+    const before = await snapshot(page),
+      canvas = await enter(page);
+    await page
+      .getByRole("checkbox", { name: "Terreno", exact: true })
+      .uncheck();
+    await page.getByRole("button", { name: "Enquadrar", exact: true }).click();
+    const png = await canvas.screenshot();
+    images.push(createHash("sha256").update(png).digest("hex"));
+    await page.screenshot({ path: `.tools/roof-material-${type}.png` });
+    expect((await snapshot(page)).doc).toEqual(before.doc);
+    await page
+      .getByRole("button", { name: "Voltar ao 2D", exact: true })
+      .click();
+  }
+  expect(new Set(images).size).toBe(4);
+});
+
+test("T-050 mensagem discreta e zoom no canto do canvas @interface", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 700 });
+  await open(page, false, true);
+  const canvas = await enter(page),
+    scene = page.getByTestId("scene3d");
+  const zoom = page.getByRole("group", {
+    name: "Zoom da visualização 3D",
+    exact: true,
+  });
+  const bounds = (await canvas.boundingBox())!,
+    buttons = (await zoom.boundingBox())!,
+    notice = (await scene.getByRole("status").boundingBox())!;
+  expect(notice.width).toBeLessThan(bounds.width * 0.7);
+  expect(notice.height).toBeLessThan(36);
+  expect(buttons.x + buttons.width).toBeCloseTo(
+    bounds.x + bounds.width - 12,
+    0,
+  );
+  expect(buttons.y + buttons.height).toBeLessThanOrEqual(
+    bounds.y + bounds.height,
+  );
+  expect(
+    notice.x + notice.width <= buttons.x ||
+      notice.y + notice.height <= buttons.y,
+  ).toBe(true);
+  const distance = async () => {
+    const pose = JSON.parse((await canvas.getAttribute("data-camera"))!);
+    return Math.hypot(
+      ...pose.position.map((p: number, i: number) => p - pose.target[i]),
+    );
+  };
+  const initial = await distance();
+  const percentage = zoom.getByTestId("3d-zoom-percentage");
+  await expect(percentage).toHaveText("100%");
+  await zoom
+    .getByRole("button", { name: "Ampliar zoom", exact: true })
+    .press("Enter");
+  expect(await distance()).toBeLessThan(initial);
+  await expect(percentage).toHaveText("125%");
+  await zoom
+    .getByRole("button", { name: "Reduzir zoom", exact: true })
+    .press("Enter");
+  expect(await distance()).toBeCloseTo(initial, 6);
+  await expect(percentage).toHaveText("100%");
+  await canvas.hover();
+  await page.mouse.wheel(0, -120);
+  await expect(percentage).not.toHaveText("100%");
+  await zoom
+    .getByRole("button", { name: "Enquadrar", exact: true })
+    .press("Enter");
+  await expect(percentage).toHaveText("100%");
+  await page.screenshot({ path: ".tools/3d-compact-controls.png" });
+  await page
+    .getByRole("button", { name: "Recolher controles 3D", exact: true })
+    .click();
+  await expect(zoom).toBeVisible();
+  await zoom.getByRole("button", { name: "Ampliar zoom", exact: true }).click();
+  expect(await distance()).toBeLessThan(initial);
+  await expect(percentage).toHaveText("125%");
+  await page.getByRole("button", { name: "Voltar ao 2D", exact: true }).click();
+  await enter(page);
+  await expect(page.getByTestId("3d-zoom-percentage")).toHaveText("125%");
 });

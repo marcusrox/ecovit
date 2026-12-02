@@ -17,6 +17,7 @@ import {
   cameraClipping,
 } from "../src/editor/three/ConstructionScene";
 import { Mesh, MeshBasicMaterial, DoubleSide, Raycaster, Vector3 } from "three";
+import { roofFaces, type Roof } from "../src/domain/roofs";
 
 function fixture() {
   const doc = createProject("3D", { length: 2500, width: 1250, height: 700 });
@@ -227,6 +228,108 @@ it("telhado soma a cota do proprietário sem cortar paredes", () => {
   expect(volume(scene.parts.filter((p) => p.category === "walls"))).toBe(
     40000 * 1250 * 28000,
   );
+});
+it.each([
+  ["sandwich", 500],
+  ["fiber-cement", 500],
+  ["metal", 1000],
+  ["ceramic", 1000],
+  ["other", 500],
+  [undefined, 500],
+] as const)(
+  "%s usa espessura normal ilustrativa sem deslocar a superfície superior",
+  (type, thickness) => {
+    const { doc, floor } = fixture();
+    const roof: Roof = {
+      id: "cover",
+      name: "Cobertura",
+      floorId: floor.id,
+      x: 0,
+      y: 0,
+      width: 40000,
+      depth: 40000,
+      height: 28000,
+      pitch: 10000,
+      kind: "gable",
+      orientation: "y",
+      eaves: { left: 0, right: 0, top: 0, bottom: 0 },
+      covering: { type },
+    };
+    doc.model.roofs = [roof];
+    const before = structuredClone(doc);
+    const parts = constructionView(doc).parts.filter(
+      (p) => p.category === "roofs",
+    );
+    expect(parts).toHaveLength(2);
+    for (const part of parts) {
+      expect(part.kind).toBe("surface");
+      if (part.kind !== "surface") continue;
+      expect(part.normalThickness).toBe(thickness);
+      expect(part.depth).toBeCloseTo(thickness * Math.SQRT2);
+      const face = roofFaces(roof).find((f) => part.id.endsWith(f.side))!;
+      expect(part.points).toEqual(
+        face.points.map((p) => ({ ...p, z: p.z + floor.level })),
+      );
+      expect(part.outerEdges?.filter(Boolean)).toHaveLength(3);
+      const geometry = constructionGeometry(part, [0, 0, 0], doc.project.base);
+      expect(geometry.getAttribute("uv").count).toBe(
+        geometry.getAttribute("position").count,
+      );
+      expect(geometry.groups.map((g) => g.materialIndex)).toEqual([0, 1]);
+      geometry.dispose();
+    }
+    expect(doc).toEqual(before);
+  },
+);
+it("cobertura sólida tem topo e fundo, sem parede interna na cumeeira", () => {
+  const { doc, floor } = fixture();
+  floor.level = 0;
+  doc.model.roofs = [
+    {
+      id: "cover",
+      name: "Cobertura",
+      floorId: floor.id,
+      x: 0,
+      y: 0,
+      width: 40000,
+      depth: 40000,
+      height: 28000,
+      pitch: 2000,
+      kind: "gable",
+      orientation: "y",
+      eaves: { left: 0, right: 0, top: 0, bottom: 0 },
+      covering: { type: "metal" },
+    },
+  ];
+  const parts = constructionView(doc).parts.filter(
+    (p) => p.category === "roofs",
+  );
+  const material = new MeshBasicMaterial({ side: DoubleSide });
+  for (const part of parts) {
+    const geometry = constructionGeometry(part, [0, 0, 0], doc.project.base),
+      p = geometry.getAttribute("position");
+    for (let i = 0; i < p.count; i += 3) {
+      const onRidge = [i, i + 1, i + 2].every(
+        (j) => Math.abs(p.getX(j) - 2) < 1e-6,
+      );
+      expect(onRidge).toBe(false);
+    }
+    if (part.id.endsWith("left")) {
+      const mesh = new Mesh(geometry, material);
+      mesh.updateMatrixWorld();
+      const hits = new Raycaster(
+        new Vector3(1.13, 10, -0.87),
+        new Vector3(0, -1, 0),
+      ).intersectObject(mesh);
+      expect(hits).toHaveLength(2);
+      expect(hits[0].point.y - hits[1].point.y).toBeCloseTo(
+        0.1 * Math.sqrt(1.04),
+        5,
+      );
+    }
+    geometry.dispose();
+  }
+  material.dispose();
 });
 it("laje negativa mantém topo e fundo e sua abertura não é tampada pela triangulação", () => {
   const { doc, floor } = fixture();
