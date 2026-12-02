@@ -139,7 +139,7 @@ export function Canvas({
     [choices, setChoices] = useState<Wall[]>([]),
     [panning, setPanning] = useState(false);
   const wallViewOpen = useStore((s) => s.wallViewOpen);
-  const cameraActive = mode !== "roof" && !wallViewOpen;
+  const cameraActive = (mode === "plan" || mode === "course") && !wallViewOpen;
   const {
     camera,
     setCamera,
@@ -349,7 +349,7 @@ export function Canvas({
       cancel();
     };
     const down = (e: KeyboardEvent) => {
-      if (useStore.getState().mode === "roof") return;
+      if (["roof", "3d"].includes(useStore.getState().mode)) return;
       if (useStore.getState().wallViewOpen) return;
       if (document.querySelector("dialog[open]")) return;
       if ((e.target as HTMLElement).closest("input, textarea, select, button"))
@@ -370,7 +370,7 @@ export function Canvas({
       }
     };
     const up = (e: KeyboardEvent) => {
-      if (useStore.getState().mode === "roof") return;
+      if (["roof", "3d"].includes(useStore.getState().mode)) return;
       if (useStore.getState().wallViewOpen) return;
       if (document.querySelector("dialog[open]")) return;
       if (e.code === "Space") {
@@ -1512,7 +1512,7 @@ export function Canvas({
                   renderDoc,
                   rendered,
                   camera,
-                  mode: mode === "roof" ? "plan" : mode,
+                  mode: mode === "course" ? "course" : "plan",
                   course,
                   openingPreview,
                   creating: gesture.current?.type === "opening-draw",

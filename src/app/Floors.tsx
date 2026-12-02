@@ -21,7 +21,7 @@ export function FloorControls({
   const [error, setError] = useState("");
   const opener = useRef<HTMLButtonElement | null>(null),
     form = useRef<HTMLFormElement>(null);
-  const disabled = s.busy || s.readonly;
+  const disabled = s.busy || s.readonly || s.mode === "3d";
   const close = () => {
     setDialog(null);
     opener.current?.focus();
@@ -56,7 +56,7 @@ export function FloorControls({
             aria-label="Pavimento"
             title={`${floor.name} · ${display(floor.level)} cm`}
             value={floor.id}
-            disabled={s.busy}
+            disabled={s.busy || s.mode === "3d"}
             onChange={(e) => s.switchFloor(e.target.value)}
           >
             {doc.model.floors.map((f) => (

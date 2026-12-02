@@ -138,7 +138,9 @@ type Inspection = {
     thickness: string;
   } | null;
   slabEditing: boolean;
-  mode: "plan" | "course" | "roof";
+  mode: "plan" | "course" | "roof" | "3d";
+  threeReturnMode: "plan" | "course" | "roof";
+  threeReturnReference: FloorReference;
   wallViewId: string | null;
   wallViewOpen: boolean;
   course: number;
@@ -173,6 +175,8 @@ const inspection: Inspection = {
   slabDraft: null,
   slabEditing: false,
   mode: "plan",
+  threeReturnMode: "plan",
+  threeReturnReference: "none",
   wallViewId: null,
   wallViewOpen: false,
   course: 1,
@@ -541,7 +545,10 @@ export const useStore = create<State>((set, get) => {
       set((s) => {
         const direction = s.busy
           ? s.floorReference
-          : (change.floorReference ?? s.floorReference);
+          : (change.floorReference ??
+            (s.mode === "3d" && change.mode === "plan"
+              ? s.threeReturnReference
+              : s.floorReference));
         const floorReference =
           (change.mode ?? s.mode) === "plan" &&
           s.doc &&
@@ -567,6 +574,12 @@ export const useStore = create<State>((set, get) => {
               }
             : {}),
           ...change,
+          ...(change.mode === "3d" && s.mode !== "3d"
+            ? {
+                threeReturnMode: s.mode,
+                threeReturnReference: s.floorReference,
+              }
+            : {}),
           floorReference,
           ...(change.mode === "plan"
             ? {

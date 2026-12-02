@@ -160,6 +160,7 @@ export function FiadaToolbar({
         data-tooltip="Desfazer (Ctrl+Z)"
         title="Desfazer (Ctrl+Z)"
         disabled={
+          s.mode === "3d" ||
           busy ||
           s.saving ||
           s.saved !== "saved" ||
@@ -176,6 +177,7 @@ export function FiadaToolbar({
         data-tooltip="Refazer (Ctrl+Y)"
         title="Refazer (Ctrl+Y)"
         disabled={
+          s.mode === "3d" ||
           busy ||
           s.saving ||
           s.saved !== "saved" ||
@@ -241,6 +243,20 @@ export function FiadaToolbar({
         }
       >
         Telhado
+      </button>
+      <button
+        disabled={busy}
+        aria-pressed={s.mode === "3d"}
+        onClick={() =>
+          s.inspect({
+            mode: "3d",
+            preview: null,
+            wallViewOpen: false,
+            pendingOpening: null,
+          })
+        }
+      >
+        3D
       </button>
     </div>
   );

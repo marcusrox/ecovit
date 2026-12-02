@@ -1,5 +1,6 @@
 import { createPortal } from "react-dom";
 import {
+  Fragment,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -43,6 +44,7 @@ import {
 import { useProjectCamera } from "./useProjectCamera";
 import { useRoofMeasurements } from "./RoofMeasurements";
 import { measurementGeometry } from "../domain/measurements";
+import { RoofCoverPattern } from "./RoofCoverPattern";
 
 function roofDrawing(r: Roof) {
   const faces = roofFaces(r);
@@ -1013,6 +1015,12 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
           )}
           {roofDrawings.map(({ roof: r, faces, arrows }) => {
             const selectedHere = form?.id === r.id;
+            const [lightFill, darkFill, outline] =
+              r.covering?.type === "fiber-cement"
+                ? ["#bcbdb9", "#a6a7a3", "#7b7c77"]
+                : r.covering?.type === "metal"
+                  ? ["#c6cfd4", "#a8b5bd", "#74838c"]
+                  : ["#d9b39a", "#c78e70", "#825b43"];
             return (
               <g
                 key={r.id}
@@ -1022,21 +1030,23 @@ export function RoofEditor({ toolbar }: { toolbar: HTMLDivElement | null }) {
                 }
               >
                 {faces.map((f) => (
-                  <polygon
-                    key={f.side}
-                    points={f.points.map((p) => `${p.x},${p.y}`).join(" ")}
-                    fill={
-                      f.side === "left" || f.side === "top"
-                        ? "#d9b39a"
-                        : "#c78e70"
-                    }
-                    fillOpacity=".8"
-                    stroke={selectedHere ? "#305b42" : "#825b43"}
-                    strokeWidth={(selectedHere ? 2 : 1) / camera.scale}
-                    onPointerDown={(e) => {
-                      if (selectedHere) startGesture(e, r, "move");
-                    }}
-                  />
+                  <Fragment key={f.side}>
+                    <polygon
+                      points={f.points.map((p) => `${p.x},${p.y}`).join(" ")}
+                      fill={
+                        f.side === "left" || f.side === "top"
+                          ? lightFill
+                          : darkFill
+                      }
+                      fillOpacity=".8"
+                      stroke={selectedHere ? "#305b42" : outline}
+                      strokeWidth={(selectedHere ? 2 : 1) / camera.scale}
+                      onPointerDown={(e) => {
+                        if (selectedHere) startGesture(e, r, "move");
+                      }}
+                    />
+                    <RoofCoverPattern roof={r} face={f} scale={camera.scale} />
+                  </Fragment>
                 ))}
                 <rect
                   x={r.x}

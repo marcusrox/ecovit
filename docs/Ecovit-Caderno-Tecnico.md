@@ -1,5 +1,33 @@
 # Ecovit — Caderno técnico
 
+## Representação arquitetônica 3D — T-050
+
+Convenções da consulta de RF-26, implementada pela T-050. A cena representa a intenção arquitetônica, não as peças calculadas ou a solução estrutural. Não inferir apoios, fundações, cortes de tijolos, espessuras da cobertura, estrutura do telhado ou fechamento de paredes ausentes. Limites e stack em [Visualização 3D](arquitetura/Visualizacao-3D.md).
+
+### Coordenadas e volumes
+
+Preservar o domínio em XY horizontal e Z vertical, com suas unidades e precisão atuais. Converter apenas na fronteira gráfica: uma unidade interna de 0,1 mm equivale a 0,0001 m. Para Three.js com Y vertical, adotar (x3, y3, z3) = (X, Z, −Y) / 10000. A inversão conserva orientação espacial sem espelhar o projeto. Recentrar a cena por uma origem comum próxima à construção para limitar perda de precisão gráfica em projetos longe da origem; não arredondar ou transladar a intenção. Transformação inversa e câmera devem usar a mesma origem. Cotas negativas são preservadas.
+
+- **Paredes:** usar o retângulo nominal de `bounds(wall, project.base.width)`, incluindo o lado da parede; base vertical em `floor.level` e topo em `floor.level + wall.height`. A altura é a intenção da parede, sem copiar o padrão do pavimento ou recortar pela cobertura. Encontros entre paredes não ganham peças ou correções construtivas; faces internas coincidentes podem ser suprimidas apenas como otimização visual, sem mudar o volume representado.
+- **Padrão de tijolos:** o acabamento aparente é superficial, em tom terroso, com escala nominal baseada em comprimento/altura do tijolo-base e origem longitudinal na menor coordenada da parede e vertical na cota do pavimento. Não gerar malhas, furos ou juntas físicas por peça. O padrão não representa a amarração calculada, meios, canaletas, recortes ou solução de encontro e não depende de composição atual; sua repetição não pode ser usada como quantitativo.
+- **Vãos:** localizar pelo offset a partir da menor coordenada longitudinal da parede, independentemente do sentido de desenho. Limites verticais em `floor.level + opening.base` e esse valor mais `opening.height`; atravessam a espessura inteira da parede. Gerar superfícies laterais/inferior/superior do recorte quando existentes; não deixar uma face tampando o vazio. Tratar união dos vazios coincidentes na projeção visual, sem alterar entidades. Dados incompatíveis não autorizam consertar a parede ou o vão: identificar consulta parcial conforme o contrato de falhas.
+- **Lajes:** respeitar o polígono com aberturas e `top = floor.level`, `bottom = floor.level − thickness`, inclusive em contornos côncavos válidos. `construction`, quando presente, não gera nervuras/lajotas/EPS individualmente; a primeira vista usa o volume da espessura total confirmada.
+- **Telhados:** reutilizar vértices/planos de `roofFaces`, incluindo os beirais. Somar a cota do pavimento às alturas locais derivadas. Triangular cada face sem alterar seu plano ou unir telhados independentes. Sem espessura modelada, representar a superfície visível dos dois lados; não acrescentar volume, testeira ou estrutura. Sobreposições não são descontadas e não geram cortes ou deslocamentos geométricos artificiais.
+- **Portas/janelas:** representação genérica inserida no próprio vão, sem alterar seus limites. Quadros e folhas ilustrativos respeitam os limites e a aparência disponível; não definem dimensões executivas, ângulo de abertura ou material comercial. Portas/janelas sem aparência continuam consultáveis com desenho genérico; `kind=opening` permanece vazio. Detalhes gráficos não participam dos insumos do motor ou orçamento.
+- **Terreno:** triangular o contorno existente, inclusive quando côncavo, como superfície horizontal de espessura nula em Z=0. Não inferir altitude, relevo, escavação ou apoios a partir dos pavimentos. A apresentação do material usa a mesma escala nominal e origem textureOrigin do terreno em planta, sem alterar seus dados. Se terreno e laje forem coplanares, dar prioridade gráfica à superfície construtiva sem deslocar suas coordenadas. O controle de visibilidade do terreno é independente; não deslocar pavimentos negativos para cima da superfície.
+
+### Exemplos independentes para conferência
+
+| Caso | Entrada e resultado esperado |
+|---|---|
+| Parede e janela em pavimento elevado | Pavimento a 300 cm, parede com 280 cm: base 300 cm, topo 580 cm. Janela com base 100 cm e altura 120 cm: vazio de 400 a 520 cm, sem alterar a altura da parede. |
+| Cota negativa e laje | Pavimento a −140 cm e laje de 12 cm: topo −140 cm e face inferior −152 cm. Não elevar a laje para zero nem criar escavação/terreno. |
+| Água inclinada | Pavimento a 300 cm, telhado de uma água com altura local na linha baixa de 280 cm, subida horizontal de 400 cm a 20% e sem beirais: linha baixa global a 580 cm e linha alta a 660 cm. Beirais seguem os mesmos planos existentes, sem deslocar a linha de referência. |
+| Correspondência dos eixos | Sem recentragem, X=100 cm, Y=200 cm e Z=300 cm resultam em (1, 3, −2) metros no renderer. Trocar vista/câmera não altera esses dados do projeto. |
+| Terreno e subsolo | Terreno existente permanece em Z=0 e pavimento a −140 cm conserva a cota negativa. Ocultar o terreno revela o pavimento sem gerar escavação ou mudar a altura de qualquer elemento. |
+
+Esses casos são convenções geométricas de representação e exemplos de aritmética, sem declaração de adequação estrutural. A visibilidade pode ocultar elementos, mas não completar paredes até águas, corrigir sobreposições ou eliminar dados incompatíveis do documento.
+
 ## Comprimentos de medidas sobre telhados — T-049
 
 Uma medida de Telhado fixa a/b em XY, em múltiplos de meia unidade interna (0,05 mm); offset permanece inteiro de 0,1 mm. A superfície é o mínimo dos planos ativos da cobertura, no retângulo fechado com beirais. Por convexidade, verificar a inclusão das duas pontas nesse retângulo garante a inclusão de todo o segmento. Sem cobertura integral ou referência válida, conservar XY e informar a indisponibilidade do percurso.

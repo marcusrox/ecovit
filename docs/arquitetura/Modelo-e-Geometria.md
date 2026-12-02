@@ -4,6 +4,8 @@
 
 ## Unidades e precisão
 
+A consulta 3D da T-050 mantém o domínio e suas unidades; conversão para metros, eixos e origem gráfica pertence exclusivamente à apresentação. Convenções e exemplos em [Representação arquitetônica 3D](../Ecovit-Caderno-Tecnico.md#representação-arquitetônica-3d--t-050), integração em [Visualização 3D](Visualizacao-3D.md). Não adicionar coordenadas 3D redundantes ou recursos gráficos às entidades persistidas.
+
 Coordenadas construtivas usam inteiros seguros em 0,1 mm: 12,5 cm = 1.250 unidades e 7 cm = 700. A base exige comprimento igual a duas larguras e dimensões representáveis nessa precisão. A interface converte unidades; câmera e pixels não mudam dimensões do projeto. Modulação e convenções nominais seguem CT-01/02 do Caderno, sem inferir junta física nula ou comprovação de fabricante.
 
 ## Coordenadas e propriedade

@@ -70,6 +70,8 @@ O rótulo/link da versão tem teste de componente sem navegador em tests/version
 
 O projeto de carga do PRD pode ter 100 mil peças totais; isso não significa desenhar 100 mil nós interativos simultaneamente.
 
+As orientações de camadas, pavimento/fiada ativos e nós interativos a seguir se aplicam às vistas 2D. A consulta 3D da T-050 tem cena arquitetônica com visibilidade por pavimento e custo próprio, conforme [Visualização 3D](Visualizacao-3D.md).
+
 - Renderizar apenas pavimento/fiada ativos e peças que interceptam a região visível.
 - Não montar todas as fiadas como nós ocultos.
 - Desativar eventos em grid, referências e decoração.
@@ -81,7 +83,7 @@ O projeto de carga do PRD pode ter 100 mil peças totais; isso não significa de
 
 O uso de camadas reduzidas e eventos desabilitados em formas sem interação segue as [orientações de desempenho do Konva](https://konvajs.org/docs/performance/All_Performance_Tips.html).
 
-Não adotar WebGL, índices espaciais complexos ou compressão binária inicialmente. Se um cenário real exceder as metas, identificar o gargalo antes de adicionar tecnologia.
+Nas vistas 2D, não adotar WebGL, índices espaciais complexos ou compressão binária inicialmente. Se um cenário real exceder as metas, identificar o gargalo antes de adicionar tecnologia. A consulta 3D da T-050 na T-050 tem necessidade própria de WebGL 2, conforme [Visualização 3D](Visualizacao-3D.md); isso não autoriza migrar os renderers 2D ou alterar os critérios de validação proporcional.
 
 ## Evidências e limites
 

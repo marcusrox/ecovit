@@ -1,6 +1,6 @@
 # Ecovit — Arquitetura Técnica
 
-Aplicação web 2D com editor no navegador, API no mesmo domínio e PostgreSQL. O contrato de transporte usa envelope 35 e composição nominal-v13, conforme a [matriz de compatibilidade](arquitetura/Persistencia-e-Compatibilidade.md#formato-e-leitores-vigentes).
+Aplicação web com editor 2D e consulta 3D no navegador, API no mesmo domínio e PostgreSQL. O contrato de transporte usa envelope 35 e composição nominal-v13, conforme a [matriz de compatibilidade](arquitetura/Persistencia-e-Compatibilidade.md#formato-e-leitores-vigentes).
 
 ## Responsabilidades da documentação
 
@@ -15,9 +15,12 @@ Uma decisão de programação não estabelece uma regra construtiva. Antes de mu
 
 ## Assuntos
 
+A [T-050](tasks/T-050-Visualizacao-3D-da-Construcao.md) implementa a consulta 3D no aplicativo; situação de verificação e aceite manual registrada na task. O editor e os contratos 2D permanecem independentes do renderer 3D.
+
 | Referência | Contratos principais |
 |---|---|
 | [Modelo e geometria](arquitetura/Modelo-e-Geometria.md) | Unidades, precisão, identidades, terreno global e referências compartilhadas |
+| [Visualização 3D](arquitetura/Visualizacao-3D.md) | Consulta T-050: Three.js/React Three Fiber, projeção da intenção, materiais, recursos e falhas |
 | [Elementos construtivos](arquitetura/Elementos-Construtivos.md) | Pavimentos, paredes, vãos, lajes e operações sobre seus dependentes |
 | [Editor e interação](arquitetura/Editor-e-Interacao.md) | Planta/Fiada, câmera, seleção, gestos, camadas e comparação de pavimentos |
 | [Estado, histórico e operações](arquitetura/Estado-Historico-e-Operacoes.md) | Intenção/resultado/sessão, atomicidade, histórico e critério único de recálculo |
@@ -54,6 +57,7 @@ Uma aplicação no mesmo repositório: frontend estático e uma API Node modular
 | Responsabilidade | Implementação |
 |---|---|
 | Frontend | TypeScript strict, React, Vite, Konva/react-konva, Zustand e CSS Modules |
+| Consulta 3D — T-050 | Three.js 0.187.0, React Three Fiber 9.8.2, WebGL 2 e OrbitControls; carregamento sob demanda, tipos @types/three 0.187.0 |
 | Contratos e validação | Zod e funções puras compartilhadas em src/domain e src/persistence/document.ts |
 | API | Node 24.18.0, TypeScript e Fastify 5.12.7 |
 | Banco | PostgreSQL 18.0 e pg 8.23.1; SQL parametrizado e transações, sem ORM |

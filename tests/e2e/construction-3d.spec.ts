@@ -1,0 +1,383 @@
+import { test, expect, type Page } from "./auth";
+import { createProject, makeWall } from "../../src/domain/project";
+import { viewPoint } from "../../src/domain/construction-view";
+
+async function snapshot(page: Page) {
+  return page.evaluate(async () => {
+    const path = "/src/state/store.ts",
+      { useStore } = await import(path),
+      s = useStore.getState();
+    return {
+      doc: s.doc,
+      history: s.history,
+      active: s.activeFloorId,
+      mode: s.mode,
+    };
+  });
+}
+async function open(page: Page, largeTerrain = false) {
+  const doc = createProject("Construção 3D", {
+      length: 2500,
+      width: 1250,
+      height: 700,
+    }),
+    floor = doc.model.floors[0];
+  const corners = [
+    { x: 0, y: 0 },
+    { x: 60000, y: 0 },
+    { x: 60000, y: 40000 },
+    { x: 0, y: 40000 },
+  ];
+  doc.model.walls = corners.map((p, i) =>
+    makeWall(p, corners[(i + 1) % 4], 1250, floor.id, 28000, 1)!,
+  );
+  doc.model.openings = [
+    {
+      id: crypto.randomUUID(),
+      wallId: doc.model.walls[0].id,
+      kind: "door",
+      offset: 10000,
+      width: 10000,
+      base: 0,
+      height: 21000,
+      appearance: { type: "swing", orientation: 0 },
+    },
+    {
+      id: crypto.randomUUID(),
+      wallId: doc.model.walls[0].id,
+      kind: "window",
+      offset: 35000,
+      width: 15000,
+      base: 10000,
+      height: 14000,
+      appearance: { type: "sliding", orientation: 0 },
+    },
+  ];
+  doc.model.slabs = [
+    {
+      id: crypto.randomUUID(),
+      floorId: floor.id,
+      thickness: 1200,
+      contour: corners,
+      openings: [],
+    },
+  ];
+  doc.model.roofs = [
+    {
+      id: crypto.randomUUID(),
+      floorId: floor.id,
+      name: "Cobertura",
+      x: 0,
+      y: 0,
+      width: 60000,
+      depth: 40000,
+      kind: "hip",
+      orientation: "auto",
+      height: 28000,
+      pitch: 2000,
+      eaves: { left: 2500, right: 2500, top: 2500, bottom: 2500 },
+      covering: { type: "ceramic" },
+    },
+  ];
+  doc.model.terrain = {
+    id: crypto.randomUUID(),
+    material: "grass",
+    revision: 1,
+    textureOrigin: { x: 0, y: 0 },
+    contour: [
+      { x: -10000, y: -10000 },
+      { x: 80000, y: -10000 },
+      { x: 80000, y: 60000 },
+      { x: -10000, y: 60000 },
+    ],
+  };
+  await page.goto("/");
+  if (largeTerrain)
+    doc.model.terrain!.contour = [
+      { x: -49000000, y: -49000000 },
+      { x: 49060000, y: -49000000 },
+      { x: 49060000, y: 49040000 },
+      { x: -49000000, y: 49040000 },
+    ];
+  await page.getByTestId("import-file").setInputFiles({
+    name: "3d.ecovit",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(doc)),
+  });
+  await expect(
+    page.getByRole("status").filter({ hasText: /^Salvo$/ }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Enquadrar", exact: true }).click();
+  return { doc, floor };
+}
+async function enter(page: Page) {
+  await page.getByRole("button", { name: "3D", exact: true }).click();
+  await expect(page.getByTestId("scene3d")).toHaveAttribute(
+    "data-ready",
+    "true",
+  );
+  const canvas = page.getByTestId("scene3d").locator("canvas");
+  await expect(canvas).toHaveAttribute("data-camera", /.+/);
+  return canvas;
+}
+
+test("T-050 navegação, visibilidade e retorno preservam documento e câmera @fluxo", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  const modules: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/three/ConstructionScene")) modules.push(r.url());
+  });
+  page.on("pageerror", (error) => errors.push(error.message));
+  const { floor } = await open(page),
+    before = await snapshot(page);
+  expect(modules).toEqual([]);
+  const started = Date.now();
+  const canvas = await enter(page),
+    initial = await canvas.getAttribute("data-camera");
+  expect(modules.length).toBeGreaterThan(0);
+  await page
+    .getByRole("button", { name: "Recolher controles 3D", exact: true })
+    .click();
+  await expect(
+    page.getByRole("complementary", { name: "Controles da visualização 3D" }),
+  ).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Mostrar controles 3D", exact: true })
+    .click();
+  await test.info().attach("3d-opening", {
+    body: JSON.stringify({ milliseconds: Date.now() - started }),
+    contentType: "application/json",
+  });
+  await page
+    .getByRole("button", { name: "Girar à direita", exact: true })
+    .click();
+  await expect(canvas).not.toHaveAttribute("data-camera", initial!);
+  await page.getByRole("button", { name: "Aproximar", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Deslocar para cima", exact: true })
+    .click();
+  const memory = await canvas.getAttribute("data-camera");
+  await page.getByRole("checkbox", { name: "Telhados", exact: true }).uncheck();
+  await page.getByRole("checkbox", { name: "Terreno", exact: true }).uncheck();
+  await page.screenshot({ path: ".tools/t050-interior.png" });
+  await page.getByRole("button", { name: "Voltar ao 2D", exact: true }).click();
+  await expect(page.getByTestId("view3d")).toHaveCount(0);
+  const after = await snapshot(page);
+  expect(after.doc).toEqual(before.doc);
+  expect(after.history).toEqual(before.history);
+  expect(after.active).toBe(floor.id);
+  expect(after.mode).toBe("plan");
+  const reopened = await enter(page);
+  await expect(reopened).toHaveAttribute("data-camera", memory!);
+  await expect(
+    page.getByRole("checkbox", { name: "Telhados", exact: true }),
+  ).not.toBeChecked();
+  await page.getByRole("checkbox", { name: "Telhados", exact: true }).check();
+  await page.getByRole("checkbox", { name: "Terreno", exact: true }).check();
+  await page.getByRole("button", { name: "Enquadrar", exact: true }).click();
+  await page.screenshot({ path: ".tools/t050-exterior.png" });
+  // Browser frames continue, but the idle 3D renderer must stop drawing.
+  const frames = await reopened.evaluate(async (node) => {
+    const wait = () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
+    await wait();
+    await wait();
+    const before = (node as HTMLElement).dataset.frames;
+    await wait();
+    await wait();
+    return [before, (node as HTMLElement).dataset.frames];
+  });
+  expect(frames[1]).toBe(frames[0]);
+  await page.getByRole("checkbox", { name: floor.name, exact: true }).uncheck();
+  await page.getByRole("checkbox", { name: "Terreno", exact: true }).uncheck();
+  await expect(page.getByTestId("scene3d")).toHaveAttribute("data-parts", "0");
+  await expect(
+    page.getByText("Todos os elementos estão ocultos.", { exact: false }),
+  ).toBeVisible();
+  await page.getByRole("checkbox", { name: floor.name, exact: true }).check();
+  const withRoof = Number(
+    await page.getByTestId("scene3d").getAttribute("data-parts"),
+  );
+  await page.getByRole("button", { name: "Voltar ao 2D", exact: true }).click();
+  await page.evaluate(async () => {
+    const path = "/src/state/store.ts",
+      { useStore } = await import(path),
+      s = useStore.getState();
+    await s.commit({ ...s.doc, model: { ...s.doc.model, roofs: [] } }, "roof");
+  });
+  await enter(page);
+  const withoutRoof = Number(
+    await page.getByTestId("scene3d").getAttribute("data-parts"),
+  );
+  expect(withoutRoof).toBeLessThan(withRoof);
+  await page.getByRole("button", { name: "Voltar ao 2D", exact: true }).click();
+  await page.getByRole("button", { name: "Desfazer", exact: true }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: /^Salvo$/ }),
+  ).toBeVisible();
+  await enter(page);
+  await expect(page.getByTestId("scene3d")).toHaveAttribute(
+    "data-parts",
+    String(withRoof),
+  );
+  expect(errors).toEqual([]);
+});
+
+test("T-050 guarda de telhado, somente leitura e perda do contexto @fluxo", async ({
+  page,
+}) => {
+  await open(page);
+  await page.getByRole("button", { name: "Telhado", exact: true }).click();
+  const roof = (await snapshot(page)).doc.model.roofs[0];
+  await page
+    .getByLabel("Telhado selecionado", { exact: true })
+    .selectOption(roof.id);
+  await page.getByLabel("Nome do telhado", { exact: true }).fill("Rascunho");
+  await page.getByRole("button", { name: "3D", exact: true }).click();
+  const guard = page
+    .getByRole("dialog")
+    .filter({ hasText: "Há parâmetros ainda não confirmados" });
+  await expect(guard).toBeVisible();
+  await guard
+    .getByRole("button", { name: "Continuar editando", exact: true })
+    .click();
+  expect((await snapshot(page)).mode).toBe("roof");
+  await page.getByRole("button", { name: "3D", exact: true }).click();
+  await guard
+    .getByRole("button", { name: "Descartar e continuar", exact: true })
+    .click();
+  await expect(page.getByTestId("scene3d")).toHaveAttribute(
+    "data-ready",
+    "true",
+  );
+  expect((await snapshot(page)).doc.model.roofs[0].name).toBe("Cobertura");
+  await page.evaluate(async () => {
+    const path = "/src/state/store.ts",
+      { useStore } = await import(path);
+    useStore.setState({ readonly: true });
+  });
+  await page
+    .getByRole("button", { name: "Girar à esquerda", exact: true })
+    .click();
+  const before = await snapshot(page);
+  await page
+    .getByTestId("scene3d")
+    .locator("canvas")
+    .evaluate((canvas) => {
+      const context = (canvas as HTMLCanvasElement).getContext("webgl2")!;
+      const loss = context.getExtension("WEBGL_lose_context");
+      if (!loss) throw Error("Extensão de perda de contexto indisponível");
+      loss.loseContext();
+    });
+  await expect(
+    page.getByRole("alert").filter({ hasText: "perdeu o contexto" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Voltar ao 2D", exact: true }).click();
+  const after = await snapshot(page);
+  expect(after.mode).toBe("roof");
+  expect(after.doc).toEqual(before.doc);
+});
+
+test("T-050 ausência de WebGL permite retornar sem alterar o projeto @fluxo", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      ...args: unknown[]
+    ) {
+      if (String(args[0]).includes("webgl")) return null;
+      return Reflect.apply(original, this, args);
+    } as typeof original;
+  });
+  await open(page);
+  const before = await snapshot(page);
+  await page.getByRole("button", { name: "3D", exact: true }).click();
+  await expect(
+    page.getByRole("alert").filter({
+      hasText: /WebGL 2 indisponível|Não foi possível abrir a visualização 3D/,
+    }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Voltar ao 2D", exact: true }).click();
+  expect((await snapshot(page)).doc).toEqual(before.doc);
+});
+
+test("T-050 zoom próximo após terreno extenso conserva os planos de recorte @fluxo", async ({
+  page,
+}) => {
+  await open(page, true);
+  const canvas = await enter(page);
+  for (let i = 0; i < 45; i++)
+    await page.getByRole("button", { name: "Aproximar", exact: true }).click();
+  const camera = JSON.parse((await canvas.getAttribute("data-camera"))!),
+    clipping = JSON.parse((await canvas.getAttribute("data-clipping"))!);
+  const distance = Math.hypot(
+    ...camera.position.map((p: number, i: number) => p - camera.target[i]),
+  );
+  expect(distance).toBeLessThan(3);
+  expect(clipping.near).toBeLessThan(distance / 100);
+  const corners: [number, number, number][] = [
+    [-49000000, -49000000, 0],
+    [49060000, -49000000, 0],
+    [49060000, 49040000, 0],
+    [-49000000, 49040000, 0],
+  ];
+  for (const corner of corners) {
+    const point = viewPoint(corner, camera.origin);
+    const distanceToCorner = Math.hypot(
+      ...point.map((v, i) => v - camera.position[i]),
+    );
+    expect(clipping.far).toBeGreaterThan(distanceToCorner);
+  }
+  await page.getByRole("checkbox", { name: "Terreno", exact: true }).uncheck();
+  await page.getByRole("button", { name: "Enquadrar", exact: true }).click();
+  await page.getByRole("button", { name: "Voltar ao 2D", exact: true }).click();
+  const reopened = await enter(page),
+    restored = JSON.parse((await reopened.getAttribute("data-clipping"))!);
+  expect(restored.near).toBeLessThan(0.05);
+});
+
+test("T-050 aviso parcial persiste com painel recolhido e diagnósticos abrem no 2D @fluxo", async ({
+  page,
+}) => {
+  await open(page);
+  await page.evaluate(async () => {
+    const path = "/src/state/store.ts",
+      { useStore } = await import(path),
+      s = useStore.getState();
+    await s.commit({
+      ...s.doc,
+      model: {
+        ...s.doc.model,
+        walls: s.doc.model.walls.map((w: { height: number }, i: number) =>
+          i ? w : { ...w, height: 700 },
+        ),
+      },
+    });
+  });
+  const before = await snapshot(page);
+  await enter(page);
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Consulta parcial" }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Recolher controles 3D", exact: true })
+    .click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Consulta 3D parcial" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /^Diagnósticos \(/ }).click();
+  await expect(
+    page.getByRole("complementary", {
+      name: "Diagnósticos do projeto",
+      exact: true,
+    }),
+  ).toBeVisible();
+  expect((await snapshot(page)).mode).toBe("plan");
+  expect((await snapshot(page)).doc).toEqual(before.doc);
+});

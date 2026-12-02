@@ -29,6 +29,7 @@
     "test:formats": "vitest run tests/project-format.test.ts tests/project-copy.test.ts tests/floors.test.ts tests/roofs.test.ts tests/channel-reinforcement.test.ts tests/clamps.test.ts tests/junction-grout.test.ts tests/opening-budget.test.ts tests/settlement-budget.test.ts tests/slabs.test.ts tests/steel-budget.test.ts tests/text.test.ts tests/budget.test.ts tests/price-references.test.ts tests/surface-budget.test.ts tests/concrete-waterproofing.test.ts tests/grout-budget.test.ts tests/slab-concrete-budget.test.ts tests/image-elements.test.ts tests/measurements.test.ts tests/rooms.test.ts tests/project-areas.test.ts tests/reference-image.test.ts tests/terrain.test.ts tests/terrain-compass.test.ts tests/opening-appearance.test.ts tests/floor-reinforcement-draft.test.ts --testNamePattern=\"contrato de formatos|leitor|formato|legado|migra|transporte|cópia|versões futuras|EX-63\""
   },
   "dependencies": {
+    "@react-three/fiber": "9.8.2",
     "fastify": "5.12.7",
     "konva": "^10.0.0",
     "lucide-react": "1.57.0",
@@ -39,6 +40,7 @@
     "react-dom": "^19.2.0",
     "react-konva": "^19.2.0",
     "sharp": "0.35.5",
+    "three": "0.187.0",
     "zod": "^4.0.0",
     "zustand": "^5.0.0"
   },
@@ -49,6 +51,7 @@
     "@types/pg": "8.23.1",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "@types/three": "0.187.0",
     "@vitejs/plugin-react": "^5.0.0",
     "dexie": "^4.0.0",
     "esbuild": "0.28.2",

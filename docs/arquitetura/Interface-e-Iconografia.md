@@ -1,5 +1,11 @@
 # Interface e iconografia
 
+## Vista de consulta 3D — T-050
+
+Contrato da vista implementada pela T-050. Disponibilizar opção textual 3D junto aos modos existentes, com estado ativo e nome acessível; não criar pictograma próprio. Na vista, substituir ferramentas de edição por navegação e controles de visibilidade identificados por categoria e pavimento. Reutilizar estilos, painel recolhível e ícones semânticos existentes quando aplicáveis (plus, minus, fit e setas centrais); novas necessidades devem passar pelo catálogo central, sem SVG avulso ou biblioteca de ícones adicional.
+
+Todos os gestos de câmera devem ter alternativa por teclado em controles HTML com foco visível e rótulos acessíveis. Controles não capturam atalhos dentro de campos/diálogos; não depender de seleção de uma malha 3D para ocultar pavimentos/coberturas. Informar carregamento, projeto vazio, todos os elementos ocultos, consulta parcial e falhas gráficas de forma textual acessível, oferecendo retorno ao 2D. Não anunciar o canvas como uma representação textual completa da construção. Não incluir campos de materiais, dimensões ou mobiliário nesta entrega. Regras de câmera e visibilidade em [Editor e interação](Editor-e-Interacao.md#vista-de-consulta-3d--t-050).
+
 ## Medidas no modo Telhado — T-049
 
 Ferramenta reutiliza Icon/measure→Ruler, botão compacto e dicas da barra Telhado. Propriedades de medida exibem Horizontal, Cobertura e referência identificada, seleção acessível e exclusão, com recolhimento compartilhado. Seletor de referência permite confirmar por clique/Enter e cancelar navegação por Escape. Cota SVG preserva linha afastada, auxiliares, marcas e alças e a regra tipográfica proporcional; os dois valores são distinguíveis mesmo quando iguais, e a indisponibilidade de Cobertura tem motivo textual. Reusar labels.measure sem compartilhar entidades com Planta. Prévia e alvo de atração permanecem visíveis durante gesto, sem captura de teclado em formulários/diálogos. Nenhum ícone novo ou biblioteca adicional.

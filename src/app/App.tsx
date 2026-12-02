@@ -32,6 +32,7 @@ import { editFloor } from "../domain/floors";
 import { FiadaPanel, FiadaToolbar } from "../editor/Fiada";
 import { WallConstructionView } from "../editor/WallConstruction";
 import { RoofEditor } from "../editor/Roofs";
+import { ThreeView } from "../editor/ThreeView";
 import { ProjectCameraProvider } from "../editor/useProjectCamera";
 import {
   useCallback,
@@ -698,7 +699,7 @@ function EditorApp() {
       )
         return;
       const s = useStore.getState();
-      if (s.wallViewOpen) return;
+      if (s.wallViewOpen || s.mode === "3d") return;
       if (!s.doc || s.busy || s.readonly) return;
       if (
         (e.ctrlKey || e.metaKey) &&
@@ -1323,7 +1324,11 @@ function EditorApp() {
             inert={wallViewOpen}
           >
             <div className={styles.toolbar}>
-              <div className={styles.tools}>
+              <div
+                className={styles.tools}
+                style={{ display: mode === "3d" ? "none" : undefined }}
+                inert={mode === "3d"}
+              >
                 <div
                   ref={setRoofToolbar}
                   style={{ display: mode === "roof" ? "contents" : "none" }}
@@ -1687,9 +1692,11 @@ function EditorApp() {
               <div
                 style={{
                   display:
-                    wallViewOpen || mode === "roof" ? "none" : "contents",
+                    wallViewOpen || mode === "roof" || mode === "3d"
+                      ? "none"
+                      : "contents",
                 }}
-                inert={wallViewOpen || mode === "roof"}
+                inert={wallViewOpen || mode === "roof" || mode === "3d"}
               >
                 <Canvas
                   key={doc.project.id}
@@ -1757,12 +1764,22 @@ function EditorApp() {
                 key={`roof-${doc.project.id}`}
                 toolbar={roofToolbar}
               />
+              <ThreeView
+                key={`3d-${doc.project.id}`}
+                doc={doc}
+                active={mode === "3d"}
+              />
             </main>
           </ProjectCameraProvider>
           <footer className={styles.footer}>
             <button
               disabled={busy}
               onClick={() => {
+                if (mode === "3d") {
+                  useStore.getState().inspect({ mode: "plan" });
+                  setDiagnostics(true);
+                  return;
+                }
                 if (wallViewOpen)
                   useStore.getState().inspect({ wallViewOpen: false });
                 setDiagnostics((v) => (wallViewOpen ? true : !v));
@@ -1782,8 +1799,8 @@ function EditorApp() {
             </span>
             <span>
               {doc.model.walls.length}{" "}
-              {doc.model.walls.length === 1 ? "parede" : "paredes"} · Planta em
-              centímetros
+              {doc.model.walls.length === 1 ? "parede" : "paredes"} ·{" "}
+              {mode === "3d" ? "Consulta 3D" : "Planta em centímetros"}
             </span>
             <VersionLink />
           </footer>

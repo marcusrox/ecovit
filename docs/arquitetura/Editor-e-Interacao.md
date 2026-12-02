@@ -1,10 +1,28 @@
 # Editor e interação
 
+## Vista de consulta 3D — T-050
+
+Vista implementada pela T-050. A opção 3D integra os modos do editor, sem ferramentas de criação, seleção/transformação de entidades ou edição pelo canvas. A vista mostra todos os pavimentos inicialmente; o painel permite ligar/desligar cada pavimento e as categorias Telhados e Lajes. O filtro não muda o pavimento ativo de Planta/Fiada/Telhado. Ocultar um pavimento oculta também seus elementos e esquadrias dependentes. Ao ocultar tudo, mostrar estado vazio e permitir restaurar visibilidade.
+
+Terreno existente inicia visível e tem controle próprio de ocultação, independente dos pavimentos. Sua cota de apresentação é 0; ocultá-lo permite consultar pavimentos abaixo desse nível, sem alterar suas cotas. O enquadramento considera também o terreno quando visível; ocultá-lo permite enquadrar somente a construção. Sem terreno no documento, o controle é indisponível e não cria uma superfície automaticamente.
+
+Acionar Diagnósticos pelo rodapé durante a consulta 3D ativa Planta e abre o painel de diagnósticos existente; não deixar a ação restrita a um painel oculto pelo 3D. Essa navegação não altera o documento ou o histórico.
+
+Câmera orbital própria: arraste principal gira, roda aproxima/afasta e botão direito arrastado desloca lateralmente. Oferecer equivalentes por controles HTML para girar, inclinar, aproximar/afastar, deslocar e enquadrar; não exigir gesto de mouse como único acesso. Limitar aproximação para não atravessar o alvo por acidente e inclinação para preservar a orientação vertical. Enquadrar considera somente a geometria visível, sem modificar o projeto; usar perspectiva na primeira versão, sem alternância de projeção ou passeio em primeira pessoa. Não mostrar percentual de zoom como se a câmera 3D compartilhasse a escala da planta.
+
+Entrar resolve rascunhos pelas guardas existentes de cada ferramenta, incluindo Aplicar/Descartar/Continuar editando quando aplicável; cancelar mantém a vista de origem. A consulta usa somente a intenção confirmada. Voltar a Planta/Fiada/Telhado preserva a câmera 2D, o pavimento e o contexto válido, sem desfazer/reaplicar edição. Câmera e visibilidade 3D são independentes e conservadas por projeto durante a sessão. Consulta em somente leitura mantém navegação; não acrescentar edição por atalhos de desfazer/refazer enquanto o foco estiver na vista 3D. Atualizações confirmadas do documento são refletidas sem transformar gestos de câmera em operações de histórico.
+
+Representação, recursos e falhas pertencem a [Visualização 3D](Visualizacao-3D.md); interface e acessibilidade a [Interface e iconografia](Interface-e-Iconografia.md#vista-de-consulta-3d--t-050).
+
 ## Ferramenta Medida em Telhado — T-049
 
 RoofMeasurements integra os eventos e o SVG do editor Telhado e reutiliza a geometria/atração de medidas com precisão por modo. A barra inclui Medida (Icon/measure), separada de Selecionar e Criar telhado. Entrar exige resolver o formulário de telhado em rascunho pela guarda vigente; medir não move nem redimensiona coberturas. Painel de medidas e seleção contextual permitem alcançar cotas, referências sobrepostas e órfãs, com recolhimento compartilhado de Propriedades. Seleção prévia de referência, três cliques, prévia, Alt e cancelamento seguem Medidas e imagens. Câmera compartilhada, referências de paredes/laje e navegação permanecem. Alças de medida têm prioridade; clique com múltiplos elementos oferece escolha identificável, sem escolha pela ordem de desenho. Só quantizar os pontos efetivados, não alterar o telhado para atraí-los.
 
 ## Cobertura e orçamento dos telhados — T-048
+
+Fibrocimento usa cinza neutro e metálica simples usa cinza prateado levemente azulado nas faces, contorno normal e marcas do padrão, mantendo a transparência e o destaque verde de seleção.
+
+Na planta de Telhado, a cobertura recebe padrão esquemático por tipo: módulos desencontrados para cerâmica, juntas de painéis para sanduíche, ondulações para fibrocimento e nervuras para metálica simples. Outra e tipo não informado conservam o preenchimento uniforme. Marcas leves e sem fundo próprio preservam a transparência das faces e não interceptam seleção/arraste. O padrão acompanha o sentido da queda de cada face e a translação do telhado; não representa paginação, dimensões ou quantidades reais nem deduz acabamento da descrição. O espaçamento é estável no espaço do projeto: abaixo de 12 px reduz detalhes e abaixo de 6 px oculta as marcas, mantendo faces, contornos, nomes, medidas e setas. A prévia usa o tipo em edição, seguindo Aplicar/Cancelar; padrões não integram documento, orçamento ou perfil lateral.
 
 Propriedades do telhado incluem grupo Cobertura com tipo (cerâmica, sanduíche, fibrocimento, metálica simples ou outra) e descrição opcional de até 160 caracteres após trim. Tipo pode voltar a não informado; outra não exige descrição. Criação não presume identificação. Alterar/limpar tipo preserva descrição e preços, sem alterar geometria ou inclinação. Campos usam o formulário conjunto existente: prévia, Aplicar/Criar e Cancelar, sem escrita no blur. Preços são editados somente no Orçamento, de forma independente por telhado, e devem ser preservados ao aplicar formulário geométrico anteriormente aberto.
 

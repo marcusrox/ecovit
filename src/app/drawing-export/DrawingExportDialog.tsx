@@ -28,7 +28,7 @@ export default function DrawingExportDialog({
     const s = useStore.getState();
     return {
       floorId: s.activeFloorId ?? doc.model.floors[0].id,
-      content: s.mode === "roof" ? "plan" : s.mode,
+      content: s.mode === "course" ? "course" : "plan",
       selection: "current",
       first: String(s.course),
       last: String(s.course),

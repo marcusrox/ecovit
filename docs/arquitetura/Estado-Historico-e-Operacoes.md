@@ -1,5 +1,9 @@
 # Estado, histórico e operações
 
+## Consulta 3D — T-050
+
+A cena 3D é derivada da intenção confirmada, independente do resultado da composição. Entrada/retorno resolve guardas de edição conforme [Editor e interação](Editor-e-Interacao.md#vista-de-consulta-3d--t-050); cancelamento não troca contexto. Câmera e visibilidade 3D pertencem à sessão por projeto e não ao documento, histórico, salvamento remoto ou arquivo portátil. Abrir, navegar, ocultar e fechar não chamam o motor nem alteram orçamento ou diagnósticos. Atualizações confirmadas e desfazer/refazer invalidam a projeção pertinente; falha de renderização não reverte ou regrava a intenção. Não há migração ou novo estado persistido nessa entrega. Recursos e disponibilidade em [Visualização 3D](Visualizacao-3D.md).
+
 ## Medidas de telhado — T-049
 
 Operação measure confirma criação/edição/exclusão/troca de referência no pavimento ativo, sem invalidar composição ou alterar orçamento. Pontos e associação são intenção; comprimentos e mensagens são derivados da revisão confirmada, prévias e ferramenta/seleção são sessão. Enter/clique no seletor confirma referência válida; Escape descarta navegação não confirmada. Cancelar gesto restaura somente o candidato da medida, não outras operações confirmadas. Excluir cobertura pela operação roof limpa roofId de suas medidas na mesma operação e preserva pontos; desfazer restaura referência e cobertura juntos. Remover pavimento remove suas cotas; duplicação remapeia referências para os novos IDs e copia pontos por valor. Cópias importadas também copiam a/b independentemente. Guardas, somente leitura, processamento e recuperação são os fluxos existentes.

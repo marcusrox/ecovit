@@ -356,10 +356,11 @@ export function useRoofMeasurements(
       }
     }
     if (measuring) {
+      const a = snap(p, alt);
       const roof = roofs.find((r) => r.id === reference);
       const candidates = roof
         ? [roof]
-        : roofs.filter((r) => roofContains(r, p));
+        : roofs.filter((r) => roofContains(r, a));
       if (!candidates.length && !roofs.length) {
         setMessage("Crie um telhado para iniciar uma medida.");
         return true;
@@ -374,8 +375,7 @@ export function useRoofMeasurements(
         );
         return true;
       }
-      const r = candidates[0],
-        a = snap(p, alt);
+      const r = candidates[0];
       setReference(r.id);
       setSelected(null);
       const m: Measurement = {

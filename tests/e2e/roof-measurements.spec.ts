@@ -15,7 +15,11 @@ async function snapshot(page: Page) {
     };
   });
 }
-async function open(page: Page, overlap = false, fine = false) {
+async function open(
+  page: Page,
+  overlap: boolean | "separate" = false,
+  fine = false,
+) {
   const doc = createProject("Medidas T-049", {
     length: 2500,
     width: 1250,
@@ -42,6 +46,7 @@ async function open(page: Page, overlap = false, fine = false) {
       ...structuredClone(roof),
       id: crypto.randomUUID(),
       name: "Varanda",
+      x: overlap === "separate" ? 60000 : roof.x,
       pitch: 4000,
     });
   doc.model.measurements = [
@@ -102,6 +107,30 @@ async function create(
     (m: { mode?: string }) => m.mode === "roof",
   );
 }
+test("T-049 referência automática pelo canto atraído sem seleção prévia @fluxo", async ({
+  page,
+}) => {
+  const { roof } = await open(page, "separate");
+  await page.getByRole("button", { name: "Medida", exact: true }).click();
+  const corner = await screen(page, { x: roof.x, y: roof.y });
+  // Raw pointer lies outside every roof, but within the corner's snap radius.
+  await page.mouse.click(corner.x - 3, corner.y - 3);
+  await expect(
+    page.getByRole("dialog", { name: "Escolha o elemento", exact: true }),
+  ).not.toBeVisible();
+  await click(page, { x: roof.x + roof.width, y: roof.y });
+  await click(page, { x: roof.x + roof.width / 2, y: roof.y - 5000 });
+  await expect
+    .poll(async () => (await snapshot(page)).doc.model.measurements.length)
+    .toBe(2);
+  const m = (await snapshot(page)).doc.model.measurements[1];
+  expect(m.roofId).toBe(roof.id);
+  expect(m.a).toEqual({ x: roof.x, y: roof.y });
+  await expect(
+    page.locator(`[data-roof-measurement="${m.id}"]`),
+  ).not.toContainText("indisponível");
+});
+
 test("T-049 dois comprimentos, referência explícita, separação e reabertura @fluxo", async ({
   page,
 }) => {
