@@ -118,6 +118,7 @@ export type Wall = {
   b: Point;
   side: 1 | -1;
   height: number;
+  roofCompletion?: import("./wall-roof").WallRoof;
 };
 export type OpeningAppearance = {
   type:

@@ -166,7 +166,7 @@ export function groutBudget(
     return { available: false, reason: "Operação em andamento. Aguarde." };
   if (
     doc.generationState.status !== "current" ||
-    doc.generated?.convention !== "nominal-v14"
+    doc.generated?.convention !== "nominal-v15"
   )
     return {
       available: false,

@@ -67,11 +67,14 @@ import {
 } from "./SettlementBudget";
 
 const number = (n: number) => n.toLocaleString("pt-BR");
-function CountCells({ counts }: { counts: Counts }) {
+function CountCells({ counts, cuts }: { counts: Counts; cuts?: Counts }) {
   return (
     <>
       {pieceKinds.map((k) => (
-        <td key={k}>{number(counts[k])}</td>
+        <td key={k}>
+          {number(counts[k])}
+          {!!cuts?.[k] && <small> · {number(cuts[k])} recortadas</small>}
+        </td>
       ))}
       <td>
         <strong>{number(counts.total)}</strong>
@@ -898,6 +901,12 @@ export function Quantities({
                             {report.available
                               ? number(report.counts[kind])
                               : "—"}
+                            {report.available && !!report.cutCounts?.[kind] && (
+                              <small>
+                                {" "}
+                                · {number(report.cutCounts[kind])} recortadas
+                              </small>
+                            )}
                           </td>
                           <td>
                             {estimate ? number(estimate.added[kind]) : "—"}
@@ -1116,7 +1125,10 @@ export function Quantities({
                                     {floor.name} · {display(floor.level)} cm
                                   </th>
                                   <td>{c.number}</td>
-                                  <CountCells counts={c.counts} />
+                                  <CountCells
+                                    counts={c.counts}
+                                    cuts={c.cutCounts}
+                                  />
                                 </tr>
                               ))}
                             </tbody>
@@ -1125,7 +1137,10 @@ export function Quantities({
                                 <th scope="row" colSpan={2}>
                                   Total do pavimento
                                 </th>
-                                <CountCells counts={floor.counts} />
+                                <CountCells
+                                  counts={floor.counts}
+                                  cuts={floor.cutCounts}
+                                />
                               </tr>
                               {floorId === "all" &&
                                 consultedDocumentFloors.length > 1 &&
@@ -1135,7 +1150,10 @@ export function Quantities({
                                     <th scope="row" colSpan={2}>
                                       Total dos pavimentos
                                     </th>
-                                    <CountCells counts={report.counts} />
+                                    <CountCells
+                                      counts={report.counts}
+                                      cuts={report.cutCounts}
+                                    />
                                   </tr>
                                 )}
                             </tfoot>

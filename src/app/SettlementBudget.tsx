@@ -9,6 +9,7 @@ import {
   settlementNumber,
   parseSettlementField,
   assignedAreaScale,
+  areaScale,
   consumptionScale,
   type SettlementKey,
   type SettlementField,
@@ -136,20 +137,23 @@ function Consumption({ row }: { row: SettlementRow }) {
     <>
       {row.consumption === undefined
         ? "—"
-        : `${settlementNumber(row.consumption, consumptionScale * (product.unit === "ml" ? 1000n : 1n))} ${product.unit === "ml" ? "litros" : "kg"}`}
+        : `${settlementNumber(row.consumption, consumptionScale * (row.denominator ?? 1n) * (product.unit === "ml" ? 1000n : 1n))} ${product.unit === "ml" ? "litros" : "kg"}`}
     </>
   );
 }
 function Areas({
   area,
 }: {
-  area: { gross: bigint; openings: bigint; net: bigint };
+  area: { gross: bigint; openings: bigint; net: bigint; denominator?: bigint };
 }) {
   return (
     <p>
-      Área bruta: {settlementNumber(area.gross)} m² · Desconto de vãos:{" "}
-      {settlementNumber(area.openings)} m² · Área líquida:{" "}
-      {settlementNumber(area.net)} m².
+      Área bruta:{" "}
+      {settlementNumber(area.gross, areaScale * (area.denominator ?? 1n))} m² ·
+      Desconto de vãos:{" "}
+      {settlementNumber(area.openings, areaScale * (area.denominator ?? 1n))} m²
+      · Área líquida:{" "}
+      {settlementNumber(area.net, areaScale * (area.denominator ?? 1n))} m².
     </p>
   );
 }
@@ -349,7 +353,10 @@ export function SettlementBudgetSummary({ model: m }: { model: Model }) {
                   <th scope="row">{s.label}</th>
                   <td>
                     {row?.area !== undefined
-                      ? settlementNumber(row.area, assignedAreaScale)
+                      ? settlementNumber(
+                          row.area,
+                          assignedAreaScale * (row.denominator ?? 1n),
+                        )
                       : "—"}
                   </td>
                   <td>{row ? <Consumption row={row} /> : "—"}</td>
@@ -434,7 +441,10 @@ export function SettlementBudgetDetail({
                 </th>
                 <td>
                   {row.area !== undefined
-                    ? settlementNumber(row.area, assignedAreaScale)
+                    ? settlementNumber(
+                        row.area,
+                        assignedAreaScale * (row.denominator ?? 1n),
+                      )
                     : "—"}
                 </td>
                 <td>

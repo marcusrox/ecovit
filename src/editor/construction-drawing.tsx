@@ -365,11 +365,12 @@ export function ConstructionGeometry({
         if (e.kind === "piece" || e.kind === "channel")
           return (
             <g key={e.id} pointerEvents="none">
-              <rect
-                x={x}
-                y={sy(e.top)}
-                width={width}
-                height={(e.top - e.bottom) * c.scale}
+              <path
+                d={
+                  e.cutProfile
+                    ? `M ${e.cutProfile.map((p) => `${sx(p.s)} ${sy(p.z)}`).join(" L ")} Z`
+                    : `M ${x} ${sy(e.top)} h ${width} v ${(e.top - e.bottom) * c.scale} h ${-width} Z`
+                }
                 fill={
                   e.kind === "channel"
                     ? colors.channelFill

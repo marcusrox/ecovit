@@ -1,5 +1,14 @@
 import { bounds, type EditableProject as Project, type Wall } from "./project";
 import { openingBox, openingIssue } from "./openings";
+import {
+  wallMaximum,
+  wallMinimum,
+  wallPosition,
+  wallProfile,
+  clipProfile,
+  profileArea,
+  type ProfilePoint,
+} from "./wall-roof";
 import { applyChannels, type ChannelBand } from "./channels";
 import { applyGrout, type GroutAxis } from "./grout";
 import { applyClamps, type Clamp } from "./clamps";
@@ -44,6 +53,7 @@ export type Piece = {
   kind: "whole" | "half" | "channel" | "half-channel";
   origins?: string[];
   wallIds: string[];
+  cut?: { axis: "x" | "y"; polygon: ProfilePoint[] };
 };
 export type Component = {
   id: string;
@@ -60,7 +70,7 @@ export type Component = {
   phase: 0 | 1;
 };
 export type Composition = {
-  convention: "nominal-v14";
+  convention: "nominal-v15";
   channels?: ChannelBand[];
   grouts?: GroutAxis[];
   clamps?: Clamp[];
@@ -90,9 +100,23 @@ const neighbors = (c: Cell, map: Map<string, Cell>) =>
   ]
     .map(([x, y]) => map.get(key(c.x + x, c.y + y)))
     .filter((c): c is Cell => !!c);
-const activeCells = (cells: Cell[], height: number): Cell[] =>
+const activeCells = (
+  cells: Cell[],
+  height: number,
+  m: number,
+  h: number,
+): Cell[] =>
   cells
-    .map((c) => ({ ...c, walls: c.walls.filter((w) => w.height > height) }))
+    .map((c) => ({
+      ...c,
+      walls: c.walls.filter((w) => {
+        if (!w.roofCompletion) return w.height > height;
+        const s = wallPosition(w, { x: c.x * m, y: c.y * m });
+        return w.roofCompletion.mode === "steps"
+          ? wallMinimum(w, s, s + m) >= height + h
+          : Math.max(...wallProfile(w, s, s + m).map((p) => p.z)) > height;
+      }),
+    }))
     .filter((c) => c.walls.length);
 function junctions(cells: Cell[]): Component["junctions"] {
   const map = new Map(cells.map((c) => [key(c.x, c.y), c]));
@@ -292,7 +316,7 @@ function composeFloor(doc: Project): Composition {
   const { width: m, height: h } = doc.project.base,
     floor = doc.model.floors[0];
   const result: Composition = {
-    convention: "nominal-v14",
+    convention: "nominal-v15",
     courses: [],
     components: [],
     diagnostics: [],
@@ -332,7 +356,7 @@ function composeFloor(doc: Project): Composition {
     0,
     ...doc.model.walls
       .filter((w) => w.height % h === 0)
-      .map((w) => w.height / h),
+      .map((w) => Math.ceil(wallMaximum(w) / h)),
   );
   const map = new Map<string, Cell>();
   for (const w of doc.model.walls) {
@@ -371,10 +395,15 @@ function composeFloor(doc: Project): Composition {
       phase: 0,
     };
     const seenJunctions = new Set<string>();
-    for (const height of [0, ...new Set(walls.map((w) => w.height))].sort(
-      (a, b) => a - b,
-    )) {
-      for (const j of junctions(activeCells(cells, height))) {
+    for (const height of [
+      0,
+      ...new Set(
+        walls.some((w) => w.roofCompletion)
+          ? Array.from({ length: total }, (_, i) => i * h)
+          : walls.map((w) => w.height),
+      ),
+    ].sort((a, b) => a - b)) {
+      for (const j of junctions(activeCells(cells, height, m, h))) {
         const id = `${key(j.x, j.y)}:${j.kind}`;
         if (seenJunctions.has(id)) continue;
         seenJunctions.add(id);
@@ -514,7 +543,7 @@ function composeFloor(doc: Project): Composition {
     const courses: Piece[][] = [];
     let failed = false;
     for (let n = 1; n <= total; n++) {
-      const active = activeCells(cells, (n - 1) * h);
+      const active = activeCells(cells, (n - 1) * h, m, h);
       if (!active.length) {
         courses.push([]);
         continue;
@@ -589,11 +618,7 @@ function composeFloor(doc: Project): Composition {
             height,
             kind: cs.length === 2 ? "whole" : "half",
             wallIds: [
-              ...new Set(
-                cs.flatMap((c) =>
-                  c.walls.filter((w) => w.height >= n * h).map((w) => w.id),
-                ),
-              ),
+              ...new Set(cs.flatMap((c) => c.walls.map((w) => w.id))),
             ].sort(),
           };
         }),
@@ -650,16 +675,104 @@ function composeFloor(doc: Project): Composition {
       result.diagnostics.at(-1)!.adjustmentIds = [a.id!];
     }
   applyChannels(doc, result);
+  applyRoofCuts(doc, result);
   return applyChannelReinforcement(
     doc,
     applyClamps(doc, applyGrout(doc, result)),
   );
 }
+
+function applyRoofCuts(doc: Project, result: Composition) {
+  const walls = new Map(doc.model.walls.map((w) => [w.id, w]));
+  const failed = new Set<string>();
+  for (const row of result.courses) {
+    row.pieces = row.pieces.filter((piece) => {
+      const owners = piece.wallIds.map((id) => walls.get(id)!).filter(Boolean);
+      const roofWalls = owners.filter((w) => w.roofCompletion);
+      if (!roofWalls.length) return true;
+      const cutWall = roofWalls.find((w) => {
+        const s = wallPosition(w, piece);
+        return (
+          wallMinimum(
+            w,
+            s,
+            s + (w.a.y === w.b.y ? piece.width : piece.height),
+          ) < row.top
+        );
+      });
+      if (!cutWall) return true;
+      const report = (message: string) => {
+        const component = result.components.find((c) =>
+          c.wallIds.some((id) => piece.wallIds.includes(id)),
+        )!;
+        component.wallIds.forEach((id) => failed.add(id));
+        result.diagnostics.push({
+          code: "roof-cut-incompatible",
+          severity: "error",
+          category: "geometry",
+          message,
+          wallIds: component.wallIds,
+          course: row.number,
+          x: piece.x,
+          y: piece.y,
+        });
+        return false;
+      };
+      if (piece.kind === "channel" || piece.kind === "half-channel")
+        return report(
+          "O limite do telhado atravessa uma canaleta. Ajuste a configuração; não há adaptação estrutural automática.",
+        );
+      const cutFrom = wallPosition(cutWall, piece);
+      const cutTo =
+        cutFrom + (cutWall.a.y === cutWall.b.y ? piece.width : piece.height);
+      const commonHeight = wallMinimum(cutWall, cutFrom, cutTo);
+      if (
+        owners.length > 1 &&
+        !owners.every((w) => {
+          const s = wallPosition(w, piece);
+          return wallProfile(
+            w,
+            s,
+            s + (w.a.y === w.b.y ? piece.width : piece.height),
+          ).every((p) => p.z === commonHeight);
+        })
+      )
+        return report(
+          "Recorte em peça compartilhada de encontro exige configuração compatível. Ajuste os complementos; nenhum corte transversal é presumido.",
+        );
+      if (cutWall.roofCompletion!.mode === "steps") return false;
+      const axis = cutWall.a.y === cutWall.b.y ? "x" : "y";
+      const from = wallPosition(cutWall, piece),
+        to = from + (axis === "x" ? piece.width : piece.height);
+      const polygon = clipProfile(
+        wallProfile(cutWall, from, to),
+        from,
+        to,
+        row.bottom,
+        row.top,
+      );
+      if (polygon.length < 3 || profileArea(polygon) <= 0) return false;
+      const start = Math.min(cutWall.a[axis], cutWall.b[axis]);
+      piece.cut = {
+        axis,
+        polygon: polygon.map((p) => ({ s: p.s + start, z: p.z })),
+      };
+      return true;
+    });
+  }
+  if (failed.size) {
+    for (const row of result.courses)
+      row.pieces = row.pieces.filter(
+        (p) => !p.wallIds.some((id) => failed.has(id)),
+      );
+    result.channels = result.channels?.filter((c) => !failed.has(c.wallId));
+  }
+}
 export type FloorComposition = Omit<Composition, "convention"> & {
   floorId: string;
 };
 export type ProjectComposition = {
-  convention: "nominal-v14";
+  convention: "nominal-v15";
   floors: FloorComposition[];
   diagnostics: Diagnostic[];
 };
@@ -675,7 +788,7 @@ export function floorView(
     doc.generated && "floors" in doc.generated
       ? (() => {
           const f = doc.generated.floors.find((f) => f.floorId === floorId);
-          return f ? { ...f, convention: "nominal-v14" as const } : null;
+          return f ? { ...f, convention: "nominal-v15" as const } : null;
         })()
       : doc.generated;
   return {
@@ -743,7 +856,7 @@ export function generate(doc: Project): ProjectComposition {
       };
     });
   return {
-    convention: "nominal-v14",
+    convention: "nominal-v15",
     floors,
     diagnostics: floors.flatMap((f) => f.diagnostics),
   };

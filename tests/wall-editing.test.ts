@@ -46,6 +46,79 @@ function snapshot(d: Project) {
   };
 }
 describe("M3.4 continuidade e movimento", () => {
+  it("recusar união ao desenhar mantém a ponte e as vizinhas independentes", () => {
+    const d = fixture();
+    const a = wall(d, { x: 0, y: 0 }, { x: 10000, y: 0 });
+    const b = wall(d, { x: 20000, y: 0 }, { x: 30000, y: 0 });
+    a.roofCompletion = {
+      mode: "cut",
+      lines: [{ slope: 0, intercept: 600000000 }],
+    };
+    d.model.walls = [a, b];
+    const before = structuredClone(d);
+    const added = createContinuation(
+      d,
+      wall(d, { x: 10000, y: 0 }, { x: 20000, y: 0 }),
+      true,
+      false,
+    );
+    expect(added.doc.model.walls).toHaveLength(3);
+    expect(added.doc.model.walls.slice(0, 2)).toEqual([a, b]);
+    const newWall = added.doc.model.walls.find(
+      (w) => w.id === added.selectedId,
+    )!;
+    expect(newWall).toMatchObject({
+      a: { x: 10000, y: 0 },
+      b: { x: 20000, y: 0 },
+    });
+    expect([a.id, b.id, "preview-wall"]).not.toContain(newWall.id);
+    expect(newWall.roofCompletion).toBeUndefined();
+    expect(d).toEqual(before);
+  });
+  it("recusar união conserva a altura de continuidade mostrada na proposta", () => {
+    const d = fixture();
+    const a = wall(d, { x: 0, y: 0 }, { x: 10000, y: 0 });
+    a.height = 21000;
+    d.model.walls = [a];
+    const drawn = wall(d, { x: 10000, y: 0 }, { x: 20000, y: 0 });
+    const added = createContinuation(d, drawn, true, false);
+    expect(added.doc.model.walls).toHaveLength(2);
+    expect(
+      added.doc.model.walls.find((w) => w.id === added.selectedId)!.height,
+    ).toBe(21000);
+    expect(added.doc.model.walls[0]).toEqual(a);
+  });
+  it("recusar união ao mover conserva IDs, translação de vãos e supressões", () => {
+    let d = fixture();
+    const stationary = wall(d, { x: 0, y: 0 }, { x: 10000, y: 0 });
+    const moving = wall(d, { x: 0, y: 5000 }, { x: 10000, y: 5000 });
+    d.model.walls = [stationary, moving];
+    d = putOpening(d, {
+      id: crypto.randomUUID(),
+      wallId: moving.id,
+      kind: "window",
+      offset: 2500,
+      width: 2500,
+      base: 9800,
+      height: 11200,
+    });
+    d = suppressBand(d, moving.id, 11200);
+    const moved = moveWall(d, moving.id, { x: 10000, y: -5000 }, true, false);
+    expect(moved.selectedId).toBe(moving.id);
+    expect(moved.doc.model.walls).toHaveLength(2);
+    expect(moved.doc.model.walls.find((w) => w.id === stationary.id)).toEqual(
+      stationary,
+    );
+    expect(moved.doc.model.walls.find((w) => w.id === moving.id)).toMatchObject(
+      { a: { x: 10000, y: 0 }, b: { x: 20000, y: 0 } },
+    );
+    expect(moved.doc.model.openings).toEqual(d.model.openings);
+    expect(moved.doc.adjustments.channels).toEqual(d.adjustments.channels);
+    expect(
+      generate(moved.doc).diagnostics.filter((d) => d.severity === "error"),
+    ).toEqual([]);
+    expect(moveWall(d, moving.id, { x: 0, y: 0 }, true, false).doc).toBe(d);
+  });
   for (const vertical of [false, true])
     for (const reverse of [false, true])
       for (const side of [1, -1] as const)

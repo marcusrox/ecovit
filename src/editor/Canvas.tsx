@@ -1,4 +1,5 @@
 import { isPlanMeasurement } from "../domain/measurements";
+import { wallMaximum } from "../domain/wall-roof";
 import type Konva from "konva";
 import {
   Fragment as ReactFragment,
@@ -76,6 +77,7 @@ import { useSlabCanvas } from "./Slabs";
 import { useTerrainCanvas } from "./Terrain";
 import { useTerrainCompass } from "./TerrainCompass";
 import { useTextCanvas } from "./Text";
+import { WallMergeDialog } from "./WallMergeDialog";
 import { MIN_CAMERA_SCALE, useProjectCamera } from "./useProjectCamera";
 type Camera = { x: number; y: number; scale: number };
 type Gesture =
@@ -149,6 +151,12 @@ export function Canvas({
     error: viewError,
   } = useProjectCamera(project.project.id, panning, cameraActive);
   const [wallEdit, setWallEdit] = useState<WallEdit | null>(null);
+  const [wallMerge, setWallMerge] = useState<{
+    decide: (merge: boolean) => void;
+  } | null>(null);
+  useEffect(() => {
+    setWallMerge(null);
+  }, [project, doc.viewFloorId, mode, readonly, busy, wallViewOpen]);
   const [mouseScreen, setMouseScreen] = useState<Point | null>(null);
   const [hostWallId, setHostWallId] = useState<string | null>(null);
   const [spaceHeld, setSpaceHeld] = useState(false);
@@ -170,7 +178,7 @@ export function Canvas({
     [project, doc.viewFloorId],
   );
   const courseWalls = walls.filter(
-    (w) => w.height > (course - 1) * doc.project.base.height,
+    (w) => wallMaximum(w) > (course - 1) * doc.project.base.height,
   );
   // Room draft cancellation must run before generic Escape handlers reset store listeners.
   const rooms = useRoomCanvas(doc, tool, camera, host, panning || spaceHeld);
@@ -718,6 +726,14 @@ export function Canvas({
   }
   return (
     <div className={styles.canvasWrap}>
+      {wallMerge && (
+        <WallMergeDialog
+          decide={(merge) => {
+            setWallMerge(null);
+            wallMerge.decide(merge);
+          }}
+        />
+      )}
       <div
         ref={host}
         className={styles.canvas}
@@ -1185,27 +1201,40 @@ export function Canvas({
             }
             if (g.type === "wall-move" || g.type === "draw") {
               try {
-                const next =
+                const drawn =
+                  g.type === "draw" && wallEdit && preview
+                    ? wallDraw(
+                        g.cell,
+                        g.start,
+                        world(pointer(e.clientX, e.clientY)),
+                        module,
+                        doc.model.floors[0].id,
+                        doc.model.floors[0].defaultHeight,
+                        side,
+                        endpoint(world(pointer(e.clientX, e.clientY))),
+                      )
+                    : null;
+                const finish = (merge = true) =>
                   g.type === "wall-move"
                     ? g.delta.x || g.delta.y
-                      ? moveWall(doc, g.wall.id, g.delta)
+                      ? moveWall(doc, g.wall.id, g.delta, true, merge)
                       : null
-                    : wallEdit && preview
-                      ? createContinuation(
-                          doc,
-                          wallDraw(
-                            g.cell,
-                            g.start,
-                            world(pointer(e.clientX, e.clientY)),
-                            module,
-                            doc.model.floors[0].id,
-                            doc.model.floors[0].defaultHeight,
-                            side,
-                            endpoint(world(pointer(e.clientX, e.clientY))),
-                          )!,
-                        )
+                    : drawn
+                      ? createContinuation(doc, drawn, true, merge)
                       : null;
-                if (next) {
+                const proposal = finish();
+                const apply = (merge: boolean) => {
+                  const state = useStore.getState();
+                  if (
+                    state.doc !== project ||
+                    state.activeFloorId !== doc.viewFloorId ||
+                    state.mode !== "plan" ||
+                    state.busy ||
+                    state.readonly
+                  )
+                    return;
+                  const next = merge ? proposal : finish(false);
+                  if (!next) return;
                   void useStore
                     .getState()
                     .commit(
@@ -1223,7 +1252,13 @@ export function Canvas({
                         useStore.getState().choose(next.selectedId);
                     });
                   if (next.message) useStore.getState().notify(next.message);
-                }
+                };
+                if (
+                  proposal &&
+                  proposal.participants.length > (g.type === "draw" ? 0 : 1)
+                )
+                  setWallMerge({ decide: apply });
+                else apply(true);
               } catch (err) {
                 useStore.getState().notify((err as Error).message);
               }
@@ -1424,7 +1459,8 @@ export function Canvas({
                 }}
               />
               {courseWall &&
-                courseWall.height >= course * doc.project.base.height &&
+                wallMaximum(courseWall) >
+                  (course - 1) * doc.project.base.height &&
                 output?.courses[course - 1]?.pieces
                   .filter((p) => p.wallIds.includes(courseWall.id))
                   .map((p) => {

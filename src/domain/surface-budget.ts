@@ -56,6 +56,7 @@ export type SurfaceApplication = {
   cost?: number;
 };
 export type SurfaceRow = {
+  denominator?: bigint;
   key: SurfaceKey;
   area?: bigint; // m²: concreteAreaScale for wallBase/slabs, assignedAreaScale otherwise
   packages?: number;
@@ -119,19 +120,27 @@ export function surfaceBudget(
       return { ...row, area: 0n, packages: 0, cost: 0 };
     }
     if (!area.available) return fail(area.reason);
+    const areaDenominator = area.denominator ?? 1n;
+    if (areaDenominator !== 1n) {
+      row.denominator = areaDenominator;
+      local.forEach((r) => {
+        r.denominator = areaDenominator;
+      });
+    }
     row.area = area.net * 2n * percent;
     area.floors.forEach((f, i) => {
       local[i].area = f.net * 2n * percent;
       if (f.net === 0n) local[i].cost = 0;
     });
     if (row.area === 0n) return { ...row, packages: 0, cost: 0 };
-    if (row.area > max * assignedAreaScale)
+    if (row.area > max * assignedAreaScale * areaDenominator)
       return fail("Área fora da representação numérica segura.");
     if (invalid[key]?.yield) return fail(invalid[key]!.yield!, "yield");
     if (config?.yield === undefined)
       return fail("Informe o rendimento por embalagem.", "yield");
     // Yield is stored in thousandths of m² per package.
-    const denominator = assignedAreaScale * BigInt(config.yield);
+    const denominator =
+      assignedAreaScale * areaDenominator * BigInt(config.yield);
     const packages = (row.area * 1000n + denominator - 1n) / denominator;
     if (packages > max)
       return fail("Compra fora da representação numérica segura.");

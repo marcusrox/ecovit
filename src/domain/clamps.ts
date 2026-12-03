@@ -1,6 +1,7 @@
 import { bounds, LIMIT, type EditableProject, type Point } from "./project";
 import type { Composition } from "./composition";
-import { groutId } from "./grout";
+import { groutId, courseCells } from "./grout";
+import { wallMaximum } from "./wall-roof";
 import { openingBox, openingIssue } from "./openings";
 
 export type ClampSchedule =
@@ -103,7 +104,7 @@ export function clampCourseLimit(doc: EditableProject, floorId: string) {
   return doc.model.walls.reduce(
     (max, w) =>
       w.floorId === floorId
-        ? Math.max(max, Math.floor(w.height / doc.project.base.height))
+        ? Math.max(max, Math.floor(wallMaximum(w) / doc.project.base.height))
         : max,
     0,
   );
@@ -176,7 +177,7 @@ export function applyClamps(
     const top = floor.level + course * h;
     for (const comp of result.components) {
       const walls = doc.model.walls.filter(
-        (w) => comp.wallIds.includes(w.id) && w.height >= course * h,
+        (w) => comp.wallIds.includes(w.id) && wallMaximum(w) > (course - 1) * h,
       );
       const at = (p: Point) =>
         walls.some((w) => {
@@ -185,7 +186,11 @@ export function applyClamps(
             p.x >= b.x &&
             p.x < b.x + b.width &&
             p.y >= b.y &&
-            p.y < b.y + b.height
+            p.y < b.y + b.height &&
+            (!w.roofCompletion ||
+              courseCells(doc, result, course, w.id).some(
+                (c) => c.x === p.x && c.y === p.y,
+              ))
           );
         });
       const centers = new Map(comp.junctions.map((j) => [groutId(j), j]));

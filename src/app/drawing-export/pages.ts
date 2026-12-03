@@ -106,7 +106,7 @@ export function preparePages(
   if (options.content !== "plan") {
     if (
       doc.generationState.status !== "current" ||
-      doc.generated?.convention !== "nominal-v14" ||
+      doc.generated?.convention !== "nominal-v15" ||
       !local.generated
     )
       throw new Error(

@@ -4,6 +4,12 @@
 
 ## Composição vigente
 
+### Complementos — nominal-v15 / T-051
+
+Ativar células por posição e fiada a partir do limite comum longitudinal: em degraus, somente células inteiramente abaixo do topo da fiada; em recortado, células com região positiva acima do fundo. Preservar fases absolutas e regras de paginação/encontros. Após vãos e tipagem de canaletas, recortar as peças nominais contra o perfil, identificando polígono e eixo sem corte transversal. Compra conserva a origem nominal uma vez. Corte atravessando canaleta ou peça compartilhada de encontro sem regra compatível suspende o componente com `roof-cut-incompatible`; componentes independentes permanecem calculados. Não preencher encontros com peças especiais presumidas.
+
+Graute e grampos usam a alvenaria efetivamente composta: eixos de células sem material no centro não são prolongados. Término do graute sob corte é limitado pela altura local no centro do eixo, quantizada para baixo na precisão nominal de 0,1 mm; não ultrapassar a peça. A programação de grampos conserva o mecanismo de incompatibilidade existente. Não transformar ausência de solução em congelamento do vínculo com o telhado.
+
 Pipeline vigente:
 
 1. Validar a dimensão-base e derivar o catálogo.

@@ -11,6 +11,7 @@ import { openingBox, openingIssue, openingLabel } from "../../domain/openings";
 import { openingSymbolStrokes } from "../../domain/opening-symbol";
 import { isChannel } from "../../domain/channels";
 import { activeGrout, groutId } from "../../domain/grout";
+import { wallMaximum } from "../../domain/wall-roof";
 import { drawPlanOpening } from "../opening-symbol";
 import { labelFont, labelSpacing } from "../label-font";
 import type { LabelPreferences } from "../../state/preferences";
@@ -43,12 +44,19 @@ export function drawCoursePieces(
   const axes = new Map(output?.grouts?.map((a) => [groutId(a), a]) ?? []);
   const render = (index: number, reference: boolean) => {
     for (const p of output?.courses[index]?.pieces ?? []) {
-      const x = p.x * camera.scale + camera.x,
-        y = p.y * camera.scale + camera.y,
-        w = p.width * camera.scale,
-        h = p.height * camera.scale;
+      const cutFrom = p.cut ? Math.min(...p.cut.polygon.map((p) => p.s)) : 0;
+      const cutTo = p.cut ? Math.max(...p.cut.polygon.map((p) => p.s)) : 0;
+      const x = (p.cut?.axis === "x" ? cutFrom : p.x) * camera.scale + camera.x,
+        y = (p.cut?.axis === "y" ? cutFrom : p.y) * camera.scale + camera.y,
+        w = (p.cut?.axis === "x" ? cutTo - cutFrom : p.width) * camera.scale,
+        h = (p.cut?.axis === "y" ? cutTo - cutFrom : p.height) * camera.scale;
       if (x + w < 0 || y + h < 0 || x > size.width || y > size.height) continue;
       ctx.save();
+      if (p.cut) {
+        ctx.beginPath();
+        ctx.rect(x, y, w, h);
+        ctx.clip();
+      }
       ctx.globalAlpha = reference
         ? 0.7
         : doc.generationState.status === "outdated" && !busy
@@ -68,6 +76,21 @@ export function drawCoursePieces(
         ctx.fillRect(x, y, w, h);
       }
       ctx.strokeRect(x, y, w, h);
+      if (p.cut) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x, y, w, h);
+        ctx.clip();
+        ctx.strokeStyle = reference ? "#4880a1" : "#783e25";
+        ctx.lineWidth = 1;
+        for (let d = -h; d < w; d += 7) {
+          ctx.beginPath();
+          ctx.moveTo(x + d, y + h);
+          ctx.lineTo(x + d + h, y);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
       if (isChannel(p)) {
         ctx.strokeStyle = reference ? "#4880a1" : "#fff0b9";
         ctx.lineWidth = Math.max(2, module * camera.scale * 0.24);
@@ -82,7 +105,7 @@ export function drawCoursePieces(
           const ws = doc.model.walls.filter(
             (w) =>
               p.wallIds.includes(w.id) &&
-              w.height >= course * doc.project.base.height,
+              wallMaximum(w) >= course * doc.project.base.height,
           );
           if (ws.some((w) => w.a.y === w.b.y)) {
             ctx.moveTo(x + 2, y + h / 2);

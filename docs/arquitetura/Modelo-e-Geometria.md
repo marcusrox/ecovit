@@ -4,6 +4,10 @@
 
 ## Unidades e precisão
 
+### Complemento de parede — T-051
+
+`Wall.height` conserva a altura retangular original. `roofCompletion` opcional contém `mode` (`steps`/`cut`), `roofId` opcional e `lines` (1–4 planos longitudinais locais com numeradores inteiros seguros `slope`/`intercept`). O limite comum é o mínimo de `(slope*s+intercept)/20000`, com `s` desde a menor coordenada longitudinal. O denominador preserva inclinação em centésimos de % e origens de telhado em meia unidade; não quantizar o perfil para fiadas. Ausência de `roofId` identifica perfil autônomo, não referência órfã. Validar mínimo acima da altura original, extremos derivados, precisão segura e correspondência integral dos planos quando vinculado. Persistir planos de intenção, nunca malha, contagens ou custos.
+
 A consulta 3D da T-050 mantém o domínio e suas unidades; conversão para metros, eixos e origem gráfica pertence exclusivamente à apresentação. Convenções e exemplos em [Representação arquitetônica 3D](../Ecovit-Caderno-Tecnico.md#representação-arquitetônica-3d--t-050), integração em [Visualização 3D](Visualizacao-3D.md). Não adicionar coordenadas 3D redundantes ou recursos gráficos às entidades persistidas.
 
 Coordenadas construtivas usam inteiros seguros em 0,1 mm: 12,5 cm = 1.250 unidades e 7 cm = 700. A base exige comprimento igual a duas larguras e dimensões representáveis nessa precisão. A interface converte unidades; câmera e pixels não mudam dimensões do projeto. Modulação e convenções nominais seguem CT-01/02 do Caderno, sem inferir junta física nula ou comprovação de fabricante.

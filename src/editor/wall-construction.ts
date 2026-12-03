@@ -8,6 +8,13 @@ import {
 import { openingLabel, wallAxis, wallStart } from "../domain/openings";
 import { channelSegments } from "../domain/channel-reinforcement";
 import type { Composition } from "../domain/composition";
+import {
+  wallMaximum,
+  clipProfile,
+  profileArea,
+  pieceRange,
+  type ProfilePoint,
+} from "../domain/wall-roof";
 
 export type ConstructionLayer = "masonry" | "fill" | "steel";
 export type ConstructionElement = {
@@ -21,6 +28,7 @@ export type ConstructionElement = {
   bottom: number;
   top: number;
   points?: number[];
+  cutProfile?: ProfilePoint[];
   perpendicular?: boolean;
   continuation?: boolean;
   half?: boolean;
@@ -124,7 +132,7 @@ export function constructionSections(doc: LocalProject, wall: Wall) {
       wallId: p.wall.id,
       name: `Parede ${doc.model.walls.findIndex((w) => w.id === p.wall.id) + 1}`,
       profile: wallAxis(p.wall) !== axis,
-      height: p.wall.height,
+      height: wallMaximum(p.wall),
       box: p.box,
       from: p.box[axis] - start,
       to: p.box[axis] + extent(p.box) - start,
@@ -246,7 +254,7 @@ export function wallConstruction(
       sliceCache.set(
         course,
         sections
-          .filter((s) => s.height >= course * h)
+          .filter((s) => s.height > (course - 1) * h)
           .map((s) => {
             const ranges = subtractRanges(s, occupied);
             occupied.push(...ranges);
@@ -313,27 +321,89 @@ export function wallConstruction(
         } else merged.push({ ...part });
       }
       const channel = p.kind === "channel" || p.kind === "half-channel";
+      const cut = p.cut;
+      const upperProfile = cut
+        ? [...new Set(cut.polygon.map((point) => point.s))]
+            .sort((a, b) => a - b)
+            .map((s) => ({
+              s,
+              z: Math.max(
+                ...cut.polygon.filter((p) => p.s === s).map((p) => p.z),
+              ),
+            }))
+        : undefined;
       for (const [index, part] of merged.entries()) {
         const continuation =
           part.clipped ||
           part.from !== local(p) ||
           part.to !== local(p) + (axis === "x" ? p.width : p.height);
+        let clippedProfile: ProfilePoint[] | undefined;
+        if (cut && upperProfile) {
+          if (cut.axis === axis)
+            clippedProfile = clipProfile(
+              upperProfile.map((point) => ({ s: point.s - start, z: point.z })),
+              part.from,
+              part.to,
+              row.bottom,
+              row.top,
+            );
+          else {
+            // Project only the strip represented by each adjacent section,
+            // including the cut when its longitudinal axis is seen end-on.
+            const heights = part.sources.flatMap((source) => {
+              const from = Math.max(p[cut.axis], source.box[cut.axis]);
+              const to = Math.min(
+                p[cut.axis] + (cut.axis === "x" ? p.width : p.height),
+                source.box[cut.axis] +
+                  (cut.axis === "x" ? source.box.width : source.box.height),
+              );
+              return from < to
+                ? clipProfile(upperProfile, from, to, row.bottom, row.top).map(
+                    (point) => point.z,
+                  )
+                : [];
+            });
+            clippedProfile = heights.length
+              ? clipProfile(
+                  [
+                    { s: part.from, z: Math.max(...heights) },
+                    { s: part.to, z: Math.max(...heights) },
+                  ],
+                  part.from,
+                  part.to,
+                  row.bottom,
+                  row.top,
+                )
+              : [];
+          }
+        }
+        if (
+          clippedProfile &&
+          (clippedProfile.length < 3 || profileArea(clippedProfile) <= 0)
+        )
+          continue;
         elements.push({
           id: `piece:${row.number}:${p.id}${merged.length > 1 ? `:part${index}` : ""}`,
           layer: "masonry",
           kind: channel ? "channel" : "piece",
-          label: `${pieceNames[p.kind]} · fiada ${row.number} · ${display(part.from)}–${display(part.to)} cm`,
+          label: `${pieceNames[p.kind]}${p.cut ? " recortado" : ""} · fiada ${row.number} · ${display(part.from)}–${display(part.to)} cm`,
           course: row.number,
           from: part.from,
           to: part.to,
           bottom: row.bottom,
           top: row.top,
+          ...(clippedProfile ? { cutProfile: clippedProfile } : {}),
           wallIds: [...new Set(part.sources.map((s) => s.wallId))],
           continuation,
           half: p.kind === "half" || p.kind === "half-channel",
           details: [
             ...sourceDetails(part.sources),
             `Peça completa: ${display(Math.max(p.width, p.height))} × ${display(Math.min(p.width, p.height))} × ${display(h)} cm`,
+            ...(p.cut
+              ? [
+                  "Peça recortada pelo limite longitudinal do telhado; compra contabilizada pela peça nominal de origem.",
+                ]
+              : []),
             ...(continuation
               ? [
                   "Recorte de apresentação: a peça continua fora da faixa consultada; não representa corte físico.",
@@ -524,7 +594,17 @@ export function wallConstruction(
     sections,
     selectedFrom: wallStart(wall) - start,
     selectedTo: wallStart(wall) - start + length(wall),
-    courses: Math.floor(height / h),
+    courses: sections.some(
+      (s) => doc.model.walls.find((w) => w.id === s.wallId)?.roofCompletion,
+    )
+      ? generated
+        ? elements.reduce(
+            (last, e) =>
+              e.layer === "masonry" ? Math.max(last, e.course ?? 0) : last,
+            0,
+          )
+        : Math.ceil(height / h)
+      : Math.floor(height / h),
     generated: !!generated,
     previous: !!generated && doc.generationState.status !== "current",
     openings,
@@ -582,6 +662,15 @@ export function constructionHits(
   module = 0,
 ) {
   return elements.filter((e) => {
+    if (e.cutProfile) {
+      const range = pieceRange(
+        { cut: { polygon: e.cutProfile } },
+        x,
+        e.bottom,
+        e.top,
+      );
+      return !!range && z >= range.bottom && z <= range.top;
+    }
     if (e.kind === "piece" || e.kind === "channel")
       return x >= e.from && x <= e.to && z >= e.bottom && z <= e.top;
     if (e.perpendicular || e.endOn)

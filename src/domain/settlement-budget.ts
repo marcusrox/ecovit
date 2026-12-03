@@ -99,6 +99,7 @@ export function parseSettlementField(
 }
 
 export type SettlementRow = {
+  denominator?: bigint;
   key: SettlementKey;
   area?: bigint; // denominator assignedAreaScale, m²
   consumption?: bigint; // denominator consumptionScale, kg or ml
@@ -107,6 +108,7 @@ export type SettlementRow = {
   error?: string;
 };
 export type SettlementFloor = {
+  denominator?: bigint;
   id: string;
   name: string;
   level: number;
@@ -121,6 +123,7 @@ export type SettlementReport =
   | { available: false; reason: string }
   | {
       available: true;
+      denominator?: bigint;
       partial: boolean;
       gross: bigint;
       openings: bigint;
@@ -146,6 +149,8 @@ export function settlementBudget(
   const area = wallBudgetAreas(doc, busy);
   if (!area.available) return area;
   const { gross, openings, net } = area;
+  const denominator = area.denominator ?? 1n;
+  const exactScale = denominator === 1n ? {} : { denominator };
   const floors: SettlementFloor[] = area.floors.map((f) => ({
     ...f,
     rows: [],
@@ -161,9 +166,9 @@ export function settlementBudget(
   const rows: SettlementRow[] = settlementCatalog.map((s) => {
     const config = settings[s.key],
       p = BigInt(config?.percent ?? 0);
-    const row: SettlementRow = { key: s.key };
+    const row: SettlementRow = { key: s.key, ...exactScale };
     const local = floors.map((f) => {
-      const r: SettlementRow = { key: s.key };
+      const r: SettlementRow = { key: s.key, ...exactScale };
       f.rows.push(r);
       if (f.net === 0n)
         Object.assign(r, { area: 0n, consumption: 0n, cost: 0 });
@@ -182,7 +187,7 @@ export function settlementBudget(
     }
     if (invalid[s.key]?.yield) return { ...row, error: invalid[s.key]!.yield };
     const consumption = row.area * BigInt(config?.yield ?? s.yield);
-    if (consumption > max * consumptionScale)
+    if (consumption > max * consumptionScale * denominator)
       return {
         ...row,
         error: "Consumo fora da representação numérica segura.",
@@ -191,7 +196,7 @@ export function settlementBudget(
     floors.forEach((f, i) => {
       local[i].consumption = f.net * p * BigInt(config?.yield ?? s.yield);
     });
-    const packageScale = consumptionScale * BigInt(s.capacity);
+    const packageScale = consumptionScale * denominator * BigInt(s.capacity);
     const packages = (consumption + packageScale - 1n) / packageScale;
     if (packages > max)
       return {
@@ -230,6 +235,7 @@ export function settlementBudget(
   const total = sumCosts(rows);
   return {
     available: true,
+    ...exactScale,
     gross,
     openings,
     net,

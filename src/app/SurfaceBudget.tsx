@@ -5,6 +5,7 @@ import { money, priceText, materialCosts } from "../domain/budget";
 import { lossPercentText } from "../domain/quantities";
 import {
   assignedAreaScale,
+  areaScale,
   settlementNumber,
 } from "../domain/settlement-budget";
 import {
@@ -244,10 +245,14 @@ export function useSurfaceBudget(
   };
 }
 type Model = ReturnType<typeof useSurfaceBudget>;
-const areaText = (area: bigint | undefined, concrete = false) =>
+const areaText = (
+  area: bigint | undefined,
+  concrete = false,
+  denominator = 1n,
+) =>
   area === undefined
     ? "Indisponível"
-    : `${settlementNumber(area, concrete ? concreteAreaScale : assignedAreaScale)} m²`;
+    : `${settlementNumber(area, (concrete ? concreteAreaScale : assignedAreaScale) * denominator)} m²`;
 
 export function SurfaceBudgetSummary({
   model: m,
@@ -299,7 +304,7 @@ export function SurfaceBudgetSummary({
           <p>
             Área-base das duas faces:{" "}
             {area.available
-              ? `${settlementNumber(area.net * 2n)} m²`
+              ? `${settlementNumber(area.net * 2n, areaScale * (area.denominator ?? 1n))} m²`
               : "Indisponível"}
             .
           </p>
@@ -494,7 +499,7 @@ export function SurfaceBudgetSummary({
                   <th scope="row">
                     {surfaceProducts.find((p) => p.key === row.key)!.label}
                   </th>
-                  <td>{areaText(row.area, concrete)}</td>
+                  <td>{areaText(row.area, concrete, row.denominator)}</td>
                   <td>
                     {row.packages?.toLocaleString("pt-BR") ?? "Indisponível"}
                   </td>
@@ -578,7 +583,7 @@ export function SurfaceBudgetDetail({
                   <th scope="row">
                     {surfaceProducts.find((p) => p.key === row.key)!.label}
                   </th>
-                  <td>{areaText(row.area, concrete)}</td>
+                  <td>{areaText(row.area, concrete, row.denominator)}</td>
                   <td>
                     {row.cost === undefined ? "Incompleto" : money(row.cost)}
                   </td>

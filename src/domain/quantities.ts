@@ -28,6 +28,7 @@ export type QuantityReport =
   | {
       available: true;
       counts: Counts;
+      cutCounts?: Counts;
       partial: boolean;
       floors: {
         id: string;
@@ -35,7 +36,8 @@ export type QuantityReport =
         level: number;
         partial: boolean;
         counts: Counts;
-        courses: { number: number; counts: Counts }[];
+        cutCounts?: Counts;
+        courses: { number: number; counts: Counts; cutCounts?: Counts }[];
       }[];
     };
 
@@ -47,7 +49,7 @@ export function quantities(doc: Project, busy = false): QuantityReport {
     };
   if (
     doc.generationState.status !== "current" ||
-    doc.generated?.convention !== "nominal-v14"
+    doc.generated?.convention !== "nominal-v15"
   )
     return {
       available: false,
@@ -56,6 +58,7 @@ export function quantities(doc: Project, busy = false): QuantityReport {
     };
   const generated = doc.generated;
   const counts = empty();
+  const cutCounts = empty();
   const floors = [...doc.model.floors]
     .sort((a, b) => a.level - b.level)
     .map((floor) => {
@@ -63,18 +66,30 @@ export function quantities(doc: Project, busy = false): QuantityReport {
       if (!result)
         throw new Error("Resultado incompleto para os pavimentos do projeto.");
       const floorCounts = empty();
+      const floorCuts = empty();
       const courses = [...result.courses]
         .sort((a, b) => a.number - b.number)
         .map((course) => {
           const counts = empty();
+          const cuts = empty();
           for (const piece of course.pieces) {
             counts[piece.kind]++;
             counts.total++;
+            if (piece.cut) {
+              cuts[piece.kind]++;
+              cuts.total++;
+            }
           }
           add(floorCounts, counts);
-          return { number: course.number, counts };
+          add(floorCuts, cuts);
+          return {
+            number: course.number,
+            counts,
+            ...(cuts.total ? { cutCounts: cuts } : {}),
+          };
         });
       add(counts, floorCounts);
+      add(cutCounts, floorCuts);
       return {
         id: floor.id,
         name: floor.name,
@@ -83,12 +98,14 @@ export function quantities(doc: Project, busy = false): QuantityReport {
           (d) => d.floorId === floor.id && d.severity === "error",
         ),
         counts: floorCounts,
+        ...(floorCuts.total ? { cutCounts: floorCuts } : {}),
         courses,
       };
     });
   return {
     available: true,
     counts,
+    ...(cutCounts.total ? { cutCounts } : {}),
     floors,
     partial: generated.diagnostics.some((d) => d.severity === "error"),
   };

@@ -244,7 +244,7 @@ it.each([
   ["other", 500],
   [undefined, 500],
 ] as const)(
-  "%s usa espessura normal ilustrativa sem deslocar a superfície superior",
+  "%s usa espessura normal ilustrativa acima da face inferior fixa",
   (type, thickness) => {
     const { doc, floor } = fixture();
     const roof: Roof = {

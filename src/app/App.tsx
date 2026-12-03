@@ -1,4 +1,5 @@
 import { isPlanMeasurement } from "../domain/measurements";
+import { WallRoofProperties } from "../editor/WallRoofProperties";
 import { ElementPicker } from "./ElementPicker";
 import { DrawingExport } from "./drawing-export/DrawingExport";
 import { RoomProperties } from "../editor/Rooms";
@@ -319,6 +320,12 @@ function Properties({
               }
             />
           </section>
+          <WallRoofProperties
+            key={`${wall.id}:${JSON.stringify(wall.roofCompletion)}`}
+            doc={doc}
+            wall={wall}
+            disabled={disabled}
+          />
           <section className={styles.propertyInfo} aria-label="Dados da parede">
             <div className={styles.measure}>
               <span>Espessura</span>

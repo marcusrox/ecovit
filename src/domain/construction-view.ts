@@ -3,6 +3,7 @@ import { roofBounds, roofFaces, validateRoof } from "./roofs";
 import { validateSlab } from "./slabs";
 import { validateTerrain } from "./terrain";
 import { orientationCount } from "./opening-appearance";
+import { wallEffectiveProfile, profileArea } from "./wall-roof";
 
 export type ViewCategory = "walls" | "openings" | "slabs" | "roofs" | "terrain";
 export type ViewBox = {
@@ -18,6 +19,12 @@ export type ViewSurface = {
   points: { x: number; y: number; z: number }[];
   holes: Point[][];
   depth: number;
+  wallPrism?: {
+    axis: "x" | "y";
+    thickness: number;
+    start: number;
+    floor: number;
+  };
   textureOrigin?: Point;
   normalThickness?: number;
   outerEdges?: boolean[];
@@ -99,6 +106,48 @@ export function constructionView(doc: Project) {
         throw Error("Parede não ortogonal");
       const b = bounds(wall, doc.project.base.width),
         length = horizontal ? b.width : b.height;
+      if (wall.roofCompletion) {
+        if (
+          wall.roofCompletion.mode === "steps" &&
+          (!doc.generated ||
+            doc.generationState.status !== "current" ||
+            doc.generationState.diagnostics.some(
+              (d) => d.severity === "error" && d.wallIds.includes(wall.id),
+            ))
+        )
+          issues.push(
+            "Complemento em degraus: composição atual indisponível; exibida somente a altura original.",
+          );
+        else {
+          const profile = wallEffectiveProfile(wall, doc);
+          const polygon = [
+            { s: 0, z: wall.height },
+            { s: length, z: wall.height },
+            ...[...profile].reverse(),
+          ];
+          if (profileArea(polygon) > 0)
+            parts.push({
+              id: `${wall.id}:roof-completion`,
+              floorId: wall.floorId,
+              category: "walls",
+              material: "brick",
+              kind: "surface",
+              points: polygon.map((p) => ({
+                x: b.x + (horizontal ? p.s : 0),
+                y: b.y + (horizontal ? 0 : p.s),
+                z: floor.level + p.z,
+              })),
+              holes: [],
+              depth: 0,
+              wallPrism: {
+                axis: horizontal ? "x" : "y",
+                thickness: doc.project.base.width,
+                start: horizontal ? b.x : b.y,
+                floor: floor.level,
+              },
+            });
+        }
+      }
       if (
         ![b.x, b.y, b.width, b.height, floor.level].every(Number.isFinite) ||
         b.width <= 0 ||

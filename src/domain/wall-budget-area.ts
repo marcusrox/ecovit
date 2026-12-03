@@ -1,4 +1,5 @@
 import { length, type Project } from "./project";
+import { wallGrossArea, profileGcd } from "./wall-roof";
 
 // Exact rectangle union in the longitudinal/vertical plane of one wall.
 function openingArea(
@@ -45,7 +46,7 @@ export function wallBudgetAreas(doc: Project, busy = false) {
     };
   if (
     doc.generationState.status !== "current" ||
-    doc.generated?.convention !== "nominal-v14"
+    doc.generated?.convention !== "nominal-v15"
   )
     return {
       available: false as const,
@@ -68,10 +69,15 @@ export function wallBudgetAreas(doc: Project, busy = false) {
         throw new Error("Resultado incompleto para os pavimentos do projeto.");
       let gross = 0n,
         openings = 0n;
+      let denominator = 1n;
       for (const wall of doc.model.walls.filter((w) => w.floorId === f.id)) {
-        gross += BigInt(length(wall)) * BigInt(wall.height);
+        const area = wallGrossArea(wall, doc);
+        const common = (denominator * area.d) / profileGcd(denominator, area.d);
+        gross = gross * (common / denominator) + area.n * (common / area.d);
+        denominator = common;
         openings += openingArea(wall, byWall.get(wall.id) ?? []);
       }
+      openings *= denominator;
       return {
         id: f.id,
         name: f.name,
@@ -80,8 +86,21 @@ export function wallBudgetAreas(doc: Project, busy = false) {
         gross,
         openings,
         net: gross - openings,
+        ...(denominator !== 1n ? { denominator } : {}),
       };
     });
+  let denominator = 1n;
+  for (const f of floors)
+    denominator =
+      (denominator * (f.denominator ?? 1n)) /
+      profileGcd(denominator, f.denominator ?? 1n);
+  for (const f of floors) {
+    const factor = denominator / (f.denominator ?? 1n);
+    f.gross *= factor;
+    f.openings *= factor;
+    f.net *= factor;
+    if (denominator !== 1n) f.denominator = denominator;
+  }
   const gross = floors.reduce((n, f) => n + f.gross, 0n),
     openings = floors.reduce((n, f) => n + f.openings, 0n),
     net = gross - openings;
@@ -91,6 +110,7 @@ export function wallBudgetAreas(doc: Project, busy = false) {
     openings,
     net,
     floors,
+    ...(denominator !== 1n ? { denominator } : {}),
     partial: diagnostics.length > 0,
   };
 }

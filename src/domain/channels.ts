@@ -6,6 +6,7 @@ import {
   type Point,
 } from "./project";
 import type { Composition, Piece } from "./composition";
+import { wallMaximum } from "./wall-roof";
 import { openingBox } from "./openings";
 export const MAX_CHANNEL_LEVELS = 100;
 export const MAX_CHANNEL_SUPPRESSIONS = 10000;
@@ -107,7 +108,7 @@ type Cell = Point & {
 function occupied(w: Wall, p: Point, m: number, n: number, h: number) {
   const b = bounds(w, m);
   return (
-    w.height >= n * h &&
+    wallMaximum(w) > (n - 1) * h &&
     p.x >= b.x &&
     p.x < b.x + b.width &&
     p.y >= b.y &&
@@ -163,7 +164,7 @@ export function applyChannels(doc: Project, result: Composition): Composition {
       !w ||
       (a.top - f.level) % h ||
       a.top <= f.level ||
-      a.top > f.level + w.height ||
+      a.top > f.level + wallMaximum(w) ||
       (a.scope?.kind === "range" &&
         (a.scope.from < (w.a.y === w.b.y ? bounds(w, m).x : bounds(w, m).y) ||
           a.scope.to >
@@ -215,7 +216,8 @@ export function applyChannels(doc: Project, result: Composition): Composition {
     for (const l of levels)
       if (f.level + l.top === top && (top - f.level) % h === 0 && top > f.level)
         for (const w of doc.model.walls)
-          if (w.height >= n * h) demand(w, -LIMIT, LIMIT, `level:${l.id}`);
+          if (wallMaximum(w) > (n - 1) * h)
+            demand(w, -LIMIT, LIMIT, `level:${l.id}`);
     for (const o of doc.model.openings) {
       const w = wallMap.get(o.wallId);
       if (!w) continue;
@@ -223,7 +225,7 @@ export function applyChannels(doc: Project, result: Composition): Composition {
         T = B + o.height,
         b = openingBox(o, w, m),
         start = w.a.y === w.b.y ? b.x : b.y;
-      if (top === T + h && T + h <= f.level + w.height)
+      if (top === T + h && T + h <= f.level + wallMaximum(w))
         demand(w, start - m, start + o.width + m, `opening-top:${o.id}`);
       if (top === B && B - h >= f.level)
         demand(w, start - m, start + o.width + m, `opening-bottom:${o.id}`);

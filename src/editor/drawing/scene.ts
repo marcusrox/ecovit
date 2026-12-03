@@ -1,4 +1,5 @@
 import { isPlanMeasurement } from "../../domain/measurements";
+import { wallMaximum } from "../../domain/wall-roof";
 import { drawWallBand, objectPlacement, clampPoints } from "./primitives";
 import { bounds, type LocalProject, type Point } from "../../domain/project";
 import { openingBox } from "../../domain/openings";
@@ -64,7 +65,9 @@ export function sceneBounds(
     m = doc.project.base.width;
   const points: Point[] = [];
   const walls = doc.model.walls.filter(
-    (w) => mode === "plan" || w.height > (course - 1) * doc.project.base.height,
+    (w) =>
+      mode === "plan" ||
+      wallMaximum(w) > (course - 1) * doc.project.base.height,
   );
   walls.forEach((w) => points.push(...rectPoints(bounds(w, m))));
   if (mode === "course") {
@@ -278,7 +281,9 @@ export function drawScene(
       }
   }
   const walls = doc.model.walls.filter(
-    (w) => mode === "plan" || w.height > (course - 1) * doc.project.base.height,
+    (w) =>
+      mode === "plan" ||
+      wallMaximum(w) > (course - 1) * doc.project.base.height,
   );
   walls.forEach((w) =>
     drawWallBand(ctx, w, m, camera, { contour: mode === "course" }),

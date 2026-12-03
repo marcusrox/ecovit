@@ -193,7 +193,17 @@ export function duplicateFloor(
   const ids = new Map(original.map((w) => [w.id, crypto.randomUUID()]));
   const remap = (list: string[]) => list.map((id) => ids.get(id)!);
   const walls = original.map((w) => ({
-    ...w,
+    ...structuredClone(w),
+    ...(w.roofCompletion
+      ? {
+          roofCompletion: {
+            ...structuredClone(w.roofCompletion),
+            ...(w.roofCompletion.roofId
+              ? { roofId: roofIds.get(w.roofCompletion.roofId)! }
+              : {}),
+          },
+        }
+      : {}),
     id: ids.get(w.id)!,
     floorId: target.id,
   }));

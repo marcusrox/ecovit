@@ -18,7 +18,11 @@ export function relevantCourses(doc: LocalProject): number[] {
       add(row.number);
   for (const clamp of doc.generated.clamps ?? []) add(clamp.course);
   for (const wall of doc.model.walls) {
-    const occupied = rows.filter((r) => r.bottom < wall.height && r.top > 0);
+    const occupied = rows.filter((r) =>
+      wall.roofCompletion
+        ? r.pieces.some((p) => p.wallIds.includes(wall.id))
+        : r.bottom < wall.height && r.top > 0,
+    );
     const last = occupied.at(-1);
     add(last?.number);
     if (last) add(rows.find((r) => r.number > last.number)?.number);

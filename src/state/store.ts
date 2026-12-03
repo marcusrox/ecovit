@@ -1,4 +1,5 @@
 import { reconcileRooms } from "../domain/rooms";
+import { reconcileWallRoofs } from "../domain/wall-roof";
 import { deferRoofTransition } from "./roof-transition";
 import { decodeReference, type ImageDraft } from "../domain/reference-image";
 import {
@@ -740,6 +741,7 @@ export const useStore = create<State>((set, get) => {
         if (s.imageDraft && command !== "image" && command !== "floor")
           throw new Error("Conclua ou cancele o ajuste da imagem.");
         candidate = mergeFloorView(s.doc, candidate);
+        candidate = reconcileWallRoofs(s.doc, candidate, command === "floor");
         if (
           command === "roof" &&
           [...(candidate.model.roofs ?? []), ...(s.doc.model.roofs ?? [])].some(

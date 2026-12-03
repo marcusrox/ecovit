@@ -1,4 +1,5 @@
 import { slabConcreteSchema } from "../domain/slab-concrete-budget";
+import { validateWallRoof } from "../domain/wall-roof";
 import { groutSettingsSchema } from "../domain/grout-budget";
 import {
   CURRENT_PROJECT_FORMAT,
@@ -94,6 +95,20 @@ const piece = z
     kind: z.enum(["whole", "half", "channel", "half-channel"]),
     origins: z.array(z.string()).optional(),
     wallIds: z.array(id),
+    cut: z
+      .object({
+        axis: z.enum(["x", "y"]),
+        polygon: z
+          .array(
+            z
+              .object({ s: z.number().finite(), z: z.number().finite() })
+              .strict(),
+          )
+          .min(3)
+          .max(12),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 const component = z
@@ -220,6 +235,7 @@ const generated = z
       "nominal-v12",
       "nominal-v13",
       "nominal-v14",
+      "nominal-v15",
     ]),
     floors: z.array(composition).min(1).max(4),
     diagnostics: z.array(diagnostic),
@@ -420,6 +436,24 @@ const schema = z
                 b: point,
                 side: z.union([z.literal(1), z.literal(-1)]),
                 height: positive,
+                roofCompletion: z
+                  .object({
+                    mode: z.enum(["steps", "cut"]),
+                    roofId: id.optional(),
+                    lines: z
+                      .array(
+                        z
+                          .object({
+                            slope: z.number().int().safe(),
+                            intercept: z.number().int().safe(),
+                          })
+                          .strict(),
+                      )
+                      .min(1)
+                      .max(4),
+                  })
+                  .strict()
+                  .optional(),
               })
               .strict(),
           )
@@ -1351,6 +1385,13 @@ export function validateProject(
     value.schemaVersion === 42
   )
     value = { ...value, schemaVersion: 43 };
+  if (
+    value &&
+    typeof value === "object" &&
+    "schemaVersion" in value &&
+    value.schemaVersion === 43
+  )
+    value = { ...value, schemaVersion: 44 };
   const parsed = schema.safeParse(value);
   if (!parsed.success)
     throw new Error("Arquivo inválido: estrutura ou conteúdo não suportados.");
@@ -1417,7 +1458,7 @@ export function validateProject(
   )
     throw new Error("Arquivo inválido: telhados em formato anterior.");
   const doc = (
-    parsed.data.generated && parsed.data.generated.convention !== "nominal-v14"
+    parsed.data.generated && parsed.data.generated.convention !== "nominal-v15"
       ? {
           ...parsed.data,
           generated: null,
@@ -1545,6 +1586,15 @@ export function validateProject(
       throw new Error("Parede fora da malha ou sem comprimento.");
     const b = bounds(w, m);
     checked([b.x, b.y, b.x + b.width, b.y + b.height, f.level + w.height]);
+    if (
+      typeof sourceFormat === "number" &&
+      sourceFormat < 44 &&
+      w.roofCompletion
+    )
+      throw new Error(
+        "Arquivo inválido: complemento de parede em formato anterior.",
+      );
+    validateWallRoof(doc, w);
   }
   for (const o of doc.model.openings) {
     take(o.id);
@@ -1645,6 +1695,7 @@ export function importedCopy(doc: Project): Project {
     ...doc,
     model: {
       ...doc.model,
+      walls: doc.model.walls.map((w) => structuredClone(w)),
       measurements: doc.model.measurements.map((m) => ({
         ...m,
         a: { ...m.a },

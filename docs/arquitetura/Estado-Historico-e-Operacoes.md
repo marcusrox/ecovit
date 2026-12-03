@@ -1,5 +1,9 @@
 # Estado, histórico e operações
 
+## Complemento de paredes — T-051
+
+Aplicar/trocar/remover complemento confirma diretamente em uma operação, sem prévia. Antes de validar um candidato confirmado, reconciliar as paredes com o estado anterior: edição geométrica efetiva remove complemento/vínculo; alteração compatível do telhado atualiza seus planos; perda geométrica de cobertura congela os planos sem referência; exclusão direta do telhado restaura paredes ainda vinculadas. Cópias remapeiam os vínculos e conservam perfis. Não converter falha de cálculo/salvamento em desligamento. Histórico guarda as alterações conjuntas e recálculo acontece depois do candidato completo, sem salvamento por parede. As alterações dos planos são insumos do motor mesmo quando a ação original é edição do telhado.
+
 ## Consulta 3D — T-050
 
 A cena 3D é derivada da intenção confirmada, independente do resultado da composição. Entrada/retorno resolve guardas de edição conforme [Editor e interação](Editor-e-Interacao.md#vista-de-consulta-3d--t-050); cancelamento não troca contexto. Câmera e visibilidade 3D pertencem à sessão por projeto e não ao documento, histórico, salvamento remoto ou arquivo portátil. Abrir, navegar, ocultar e fechar não chamam o motor nem alteram orçamento ou diagnósticos. Atualizações confirmadas e desfazer/refazer invalidam a projeção pertinente; falha de renderização não reverte ou regrava a intenção. Não há migração ou novo estado persistido nessa entrega. Recursos e disponibilidade em [Visualização 3D](Visualizacao-3D.md).

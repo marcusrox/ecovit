@@ -76,6 +76,7 @@ function consolidate<T extends Project>(
   candidate: Wall,
   moving: boolean,
   materialize: boolean,
+  merge: boolean,
 ): WallEdit<T> {
   const m = input.project.base.width;
   const others = input.model.walls.filter((w) => w.id !== candidate.id);
@@ -87,6 +88,21 @@ function consolidate<T extends Project>(
     if (new Set(direct.map((w) => w.height)).size > 1)
       message = "Alturas diferentes: as paredes permanecerão separadas.";
     else candidate = { ...candidate, height: direct[0].height };
+  }
+  if (!merge) {
+    const selectedId =
+      candidate.id === "preview-wall" && materialize
+        ? crypto.randomUUID()
+        : candidate.id;
+    const doc: T = {
+      ...input,
+      model: {
+        ...input.model,
+        walls: [...others, { ...candidate, id: selectedId }],
+      },
+    };
+    checkGeometry(doc);
+    return { doc, selectedId, participants: [], message };
   }
   const participants = [candidate];
   if (!message) {
@@ -210,14 +226,22 @@ export function createContinuation<T extends Project>(
   doc: T,
   wall: Wall,
   materialize = true,
+  merge = true,
 ): WallEdit<T> {
-  return consolidate(doc, { ...wall, id: "preview-wall" }, false, materialize);
+  return consolidate(
+    doc,
+    { ...wall, id: "preview-wall" },
+    false,
+    materialize,
+    merge,
+  );
 }
 export function moveWall<T extends Project>(
   doc: T,
   id: string,
   delta: Point,
   materialize = true,
+  merge = true,
 ): WallEdit<T> {
   const w = doc.model.walls.find((w) => w.id === id);
   if (!w) throw new Error("Parede não encontrada.");
@@ -287,5 +311,6 @@ export function moveWall<T extends Project>(
     translated.model.walls.find((p) => p.id === id)!,
     true,
     materialize,
+    merge,
   );
 }

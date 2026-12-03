@@ -1,5 +1,9 @@
 # Interface e iconografia
 
+## Ajuda da referência de telhado — T-051
+
+Quando a parede não tem telhado compatível, o painel apresenta botão compacto `Icon/help→CircleQuestionMark` ao lado da mensagem local. Reusar a família de contorno e `iconButton`, com nome acessível, dica curta e estado `aria-expanded`/`aria-controls`. Clique ou Enter/Espaço expande as regras no `infoBox` existente, permitindo consulta em dispositivos de toque e somente leitura. Não depender apenas de tooltip nem persistir o estado da ajuda. Elegibilidade e regras da lista pertencem a Editor e interação.
+
 ## Vista de consulta 3D — T-050
 
 Contrato da vista implementada pela T-050. Disponibilizar opção textual 3D junto aos modos existentes, com estado ativo e nome acessível; não criar pictograma próprio. Na vista, substituir ferramentas de edição por navegação e controles de visibilidade identificados por categoria e pavimento. Reutilizar estilos, painel recolhível e ícones semânticos existentes quando aplicáveis (plus, minus, fit e setas centrais); novas necessidades devem passar pelo catálogo central, sem SVG avulso ou biblioteca de ícones adicional.

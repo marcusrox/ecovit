@@ -135,6 +135,57 @@ export function constructionGeometry(
     }
     return g;
   }
+  if (part.wallPrism) {
+    const prism = part.wallPrism,
+      horizontal = prism.axis === "x",
+      coordinate = horizontal ? "x" : "y",
+      oi = horizontal ? 0 : 1;
+    const points = part.points.filter(
+      (p, i, all) =>
+        i === 0 ||
+        p.x !== all[i - 1].x ||
+        p.y !== all[i - 1].y ||
+        p.z !== all[i - 1].z,
+    );
+    if (
+      points.length > 1 &&
+      JSON.stringify(points[0]) === JSON.stringify(points.at(-1))
+    )
+      points.pop();
+    const shape = new Shape(
+      points.map(
+        (p) =>
+          new Vector2(
+            (p[coordinate] - origin[oi]) / 10000,
+            (p.z - origin[2]) / 10000,
+          ),
+      ),
+    );
+    const g = new ExtrudeGeometry(shape, {
+      depth: prism.thickness / 10000,
+      bevelEnabled: false,
+      steps: 1,
+    });
+    const positions = g.getAttribute("position"),
+      uv = g.getAttribute("uv");
+    const cross =
+      (horizontal
+        ? part.points[0].y - origin[1]
+        : part.points[0].x - origin[0]) / 10000;
+    for (let i = 0; i < positions.count; i++) {
+      const s = positions.getX(i),
+        z = positions.getY(i),
+        normal = positions.getZ(i) + cross;
+      uv.setXY(
+        i,
+        (s * 10000 + origin[oi] - prism.start) / (base.length * 2),
+        (z * 10000 + origin[2] - prism.floor) / (base.height * 2),
+      );
+      positions.setXYZ(i, horizontal ? s : normal, z, horizontal ? normal : s);
+    }
+    g.computeVertexNormals();
+    return g;
+  }
   const shape = new Shape(
     part.points.map(
       (p) => new Vector2((p.x - origin[0]) / 10000, (p.y - origin[1]) / 10000),
@@ -153,10 +204,10 @@ export function constructionGeometry(
   }
   if (part.category === "roofs") {
     const g = new BufferGeometry(),
-      points = part.points.map((p) => viewPoint([p.x, p.y, p.z], origin)),
-      lower = part.points.map((p) =>
-        viewPoint([p.x, p.y, p.z - part.depth], origin),
+      points = part.points.map((p) =>
+        viewPoint([p.x, p.y, p.z + part.depth], origin),
       ),
+      lower = part.points.map((p) => viewPoint([p.x, p.y, p.z], origin)),
       positions: number[] = [],
       uvs: number[] = [];
     const coordinates = part.points.map((p) => {
@@ -346,7 +397,12 @@ function boundsFor(parts: ViewPart[], origin: Origin) {
           new Vector3(...viewPoint([v.x, v.y, v.z], origin)),
         );
         bounds.expandByPoint(
-          new Vector3(...viewPoint([v.x, v.y, v.z - p.depth], origin)),
+          new Vector3(
+            ...viewPoint(
+              [v.x, v.y, v.z + (p.category === "roofs" ? p.depth : -p.depth)],
+              origin,
+            ),
+          ),
         );
       }
   }
@@ -654,7 +710,11 @@ export default function ConstructionScene({
             onCreated={() => setReady(true)}
           >
             <ContextMonitor lost={() => setFailed(true)} />
-            <TextureFiltering brick={brick} roofs={roofMaps} terrain={terrain} />
+            <TextureFiltering
+              brick={brick}
+              roofs={roofMaps}
+              terrain={terrain}
+            />
             <color attach="background" args={["#edf1ec"]} />
             <ambientLight intensity={1.5} />
             <directionalLight position={[8, 15, 6]} intensity={2} />

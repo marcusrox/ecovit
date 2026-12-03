@@ -1,6 +1,7 @@
 import { bounds, type Point, type EditableProject as Project } from "./project";
 import type { Composition } from "./composition";
 import { openingBox } from "./openings";
+import { wallMaximum, pieceRange } from "./wall-roof";
 export const MAX_GROUT_ADJUSTMENTS = 10000;
 // Identity uses the integer world origin of the nominal cell. Its displayed
 // centre is derived, including for modules with an odd number of 0.1mm units.
@@ -62,19 +63,38 @@ export function courseCells(
       string,
       Point & {
         wallIds: string[];
+        top?: number;
       }
     >();
   const walls = new Map(doc.model.walls.map((w) => [w.id, w]));
   for (const p of result.courses[course - 1]?.pieces ?? [])
     for (let y = p.y; y < p.y + p.height; y += m)
       for (let x = p.x; x < p.x + p.width; x += m) {
+        const range = p.cut
+          ? pieceRange(
+              p,
+              (p.cut.axis === "x" ? x : y) + m / 2,
+              (course - 1) * doc.project.base.height,
+              course * doc.project.base.height,
+            )
+          : null;
+        if (
+          p.cut &&
+          (!range ||
+            Math.floor(range.top) <= (course - 1) * doc.project.base.height)
+        )
+          continue;
         const cell = {
           x,
           y,
+          ...(p.cut && range ? { top: Math.floor(range.top) } : {}),
           wallIds: p.wallIds
             .filter((id) => {
               const w = walls.get(id);
-              if (!w || w.height < course * doc.project.base.height)
+              if (
+                !w ||
+                wallMaximum(w) <= (course - 1) * doc.project.base.height
+              )
                 return false;
               const b = bounds(w, m);
               return (
@@ -295,7 +315,7 @@ export function applyGrout(doc: Project, result: Composition): Composition {
         byWall.set(wallId, ids);
       }
       const bottom = f.level + row.bottom,
-        top = f.level + row.top,
+        top = f.level + (c.top ?? row.top),
         last = axis.intervals.at(-1);
       if (last?.top === bottom) last.top = top;
       else {

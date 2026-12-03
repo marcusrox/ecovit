@@ -1257,6 +1257,21 @@ button.iconButton {
   color: #7a886d;
   line-height: 1.7;
 }
+.wallRoofEmpty {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.wallRoofEmpty p {
+  flex: 1;
+  margin: 0;
+}
+.wallRoofRules {
+  margin: 8px 0;
+  padding-left: 16px;
+}
 .alternatives {
   background: #fff6e1;
   padding: 10px;

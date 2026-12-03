@@ -71,6 +71,148 @@ async function course(page: Page, n: number) {
   await page.getByLabel("Número da fiada").fill(String(n));
 }
 
+for (const moving of [false, true])
+  test(`confirmação de união: recusar ${moving ? "movimento" : "desenho"} mantém paredes separadas @fluxo`, async ({
+    page,
+  }) => {
+    let d = fixture();
+    const a = wall(d, [0, 0], [10000, 0]);
+    const b = wall(d, [20000, 0], [30000, 0]);
+    const c = wall(d, [0, 5000], [10000, 5000]);
+    d.model.walls = moving ? [a, b, c] : [a, b];
+    d = putOpening(d, {
+      id: crypto.randomUUID(),
+      wallId: moving ? c.id : b.id,
+      kind: "window",
+      offset: 2500,
+      width: 2500,
+      base: 9800,
+      height: 11200,
+    });
+    if (moving) d = suppressBand(d, c.id, 11200);
+    await load(page, d);
+    const before = await exported(page);
+    await page
+      .getByRole("button", {
+        name: moving ? "Selecionar" : "Parede",
+        exact: false,
+      })
+      .first()
+      .click();
+    let prompts = 0;
+    page.on("dialog", async (dialog) => {
+      prompts++;
+      await dialog.dismiss();
+    });
+    await beginDrag(
+      page,
+      moving ? [7500, 5625] : [10000, 0],
+      moving ? [17500, 625] : [20000, 0],
+    );
+    expect(prompts).toBe(0);
+    const modal = page.getByRole("dialog", { name: "Unir paredes?" });
+    await expect(modal).toBeHidden();
+    await page.mouse.up();
+    await expect(modal).toBeVisible();
+    await expect(
+      modal.getByRole("button", { name: "Manter separadas" }),
+    ).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(
+      modal.getByRole("button", { name: "Unir paredes", exact: true }),
+    ).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    if (moving) await page.keyboard.press("Escape");
+    else {
+      await page.screenshot({ path: ".tools/wall-merge-modal.png" });
+      await page.setViewportSize({ width: 390, height: 844 });
+      const box = (await modal.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(390);
+      await page.screenshot({ path: ".tools/wall-merge-modal-mobile.png" });
+      await modal.getByRole("button", { name: "Manter separadas" }).click();
+      await page.setViewportSize({ width: 1440, height: 1000 });
+    }
+    await expect(modal).toBeHidden();
+    const separate = await exported(page);
+    expect(prompts).toBe(0);
+    expect(separate.model.walls).toHaveLength(3);
+    expect(separate.model.walls.find((w) => w.id === a.id)).toEqual(a);
+    expect(separate.model.walls.find((w) => w.id === b.id)).toEqual(b);
+    const placed = separate.model.walls.find((w) =>
+      moving ? w.id === c.id : ![a.id, b.id].includes(w.id),
+    )!;
+    expect(placed).toMatchObject({
+      a: { x: 10000, y: 0 },
+      b: { x: 20000, y: 0 },
+    });
+    expect(separate.model.openings).toEqual(before.model.openings);
+    expect(separate.adjustments.channels).toEqual(before.adjustments.channels);
+    await page.getByRole("button", { name: "Desfazer", exact: true }).click();
+    const undone = await exported(page);
+    expect(undone.model).toEqual(before.model);
+    expect(undone.adjustments).toEqual(before.adjustments);
+    await page.getByRole("button", { name: "Refazer", exact: true }).click();
+    expect((await exported(page)).model).toEqual(separate.model);
+    expect(prompts).toBe(0);
+    await expect(modal).toBeHidden();
+  });
+
+for (const invalidation of ["readonly", "document"] as const)
+  test(`modal de união descarta candidato após mudança de ${invalidation} @fluxo`, async ({
+    page,
+  }) => {
+    const d = fixture();
+    d.model.walls = [
+      wall(d, [0, 0], [10000, 0]),
+      wall(d, [20000, 0], [30000, 0]),
+    ];
+    await load(page, d);
+    const before = await exported(page);
+    await page
+      .getByRole("button", { name: "Parede", exact: false })
+      .first()
+      .click();
+    await beginDrag(page, [10000, 0], [20000, 0]);
+    await page.mouse.up();
+    const modal = page.getByRole("dialog", { name: "Unir paredes?" });
+    await expect(modal).toBeVisible();
+    const pending = await page.evaluate(async () => {
+      const path = "/src/state/store.ts";
+      const { useStore } = await import(path);
+      return {
+        walls: useStore.getState().doc.model.walls,
+        history: useStore.getState().history.past.length,
+      };
+    });
+    expect(pending.walls).toEqual(before.model.walls);
+    expect(pending.history).toBe(0);
+    await page.evaluate(async (kind) => {
+      const path = "/src/state/store.ts";
+      const { useStore } = await import(path);
+      if (kind === "readonly") useStore.setState({ readonly: true });
+      else {
+        const state = useStore.getState();
+        await state.commit(
+          {
+            ...state.doc,
+            project: {
+              ...state.doc.project,
+              name: "Mudança durante confirmação",
+            },
+          },
+          "budget",
+        );
+      }
+    }, invalidation);
+    await expect(modal).toBeHidden();
+    const after = await exported(page);
+    expect(after.model).toEqual(before.model);
+    expect(after.adjustments).toEqual(before.adjustments);
+    if (invalidation === "document")
+      expect(after.project.name).toBe("Mudança durante confirmação");
+  });
+
 test(
   "M3.4 ponte pela ferramenta Parede, prévia, IDs, undo e transporte",
   { tag: "@fluxo" },
@@ -100,6 +242,10 @@ test(
     );
     await page.screenshot({ path: ".tools/m34-bridge-preview.png" });
     await page.mouse.up();
+    await page
+      .getByRole("dialog", { name: "Unir paredes?" })
+      .getByRole("button", { name: "Unir paredes", exact: true })
+      .click();
     const merged = await exported(page);
     expect(merged.model.walls).toHaveLength(1);
     expect(merged.model.walls[0].id).toBe(a.id);
@@ -144,6 +290,10 @@ test(
     await beginDrag(page, [7500, 5625], [17500, 625]);
     await page.screenshot({ path: ".tools/m34-move-merge-preview.png" });
     await page.mouse.up();
+    await page
+      .getByRole("dialog", { name: "Unir paredes?" })
+      .getByRole("button", { name: "Unir paredes", exact: true })
+      .click();
     const merged = await exported(page);
     expect(merged.model.walls).toHaveLength(1);
     expect(merged.model.walls[0].id).toBe(a.id);
