@@ -123,7 +123,7 @@ export function constructionGeometry(
         const along =
           (part.horizontal
             ? pos.getX(i) * 10000 + part.min[0] + part.size[0] / 2
-            : -pos.getZ(i) * 10000 + part.min[1] + part.size[1] / 2) -
+            : pos.getZ(i) * 10000 + part.min[1] + part.size[1] / 2) -
           (part.wallStart ?? 0);
         const z =
           pos.getY(i) * 10000 +
@@ -137,16 +137,16 @@ export function constructionGeometry(
   }
   const shape = new Shape(
     part.points.map(
-      (p) => new Vector2((p.x - origin[0]) / 10000, -(p.y - origin[1]) / 10000),
+      (p) => new Vector2((p.x - origin[0]) / 10000, (p.y - origin[1]) / 10000),
     ),
   );
-  // Shape lives in horizontal X/-Y; rotate its local extrusion to world vertical.
+  // Plan Y grows down the screen; keep it as world Z, with extrusion downward.
   for (const ring of part.holes) {
     const hole = new Path();
     ring.forEach((p, i) =>
       i
-        ? hole.lineTo((p.x - origin[0]) / 10000, -(p.y - origin[1]) / 10000)
-        : hole.moveTo((p.x - origin[0]) / 10000, -(p.y - origin[1]) / 10000),
+        ? hole.lineTo((p.x - origin[0]) / 10000, (p.y - origin[1]) / 10000)
+        : hole.moveTo((p.x - origin[0]) / 10000, (p.y - origin[1]) / 10000),
     );
     hole.closePath();
     shape.holes.push(hole);
@@ -220,7 +220,7 @@ export function constructionGeometry(
         i,
         (pos.getX(i) * 10000 + origin[0] - part.textureOrigin.x) /
           TERRAIN_TILE_WORLD,
-        (-pos.getZ(i) * 10000 + origin[1] - part.textureOrigin.y) /
+        (pos.getZ(i) * 10000 + origin[1] - part.textureOrigin.y) /
           TERRAIN_TILE_WORLD,
       );
   }
@@ -529,20 +529,22 @@ function Navigation({
 function TextureFiltering({
   brick,
   roofs,
+  terrain,
 }: {
   brick: CanvasTexture;
   roofs: Record<string, CanvasTexture | null>;
+  terrain: CanvasTexture | null;
 }) {
   const { gl, invalidate } = useThree();
   useEffect(() => {
     const anisotropy = Math.min(4, gl.capabilities.getMaxAnisotropy());
-    for (const texture of [brick, ...Object.values(roofs)]) {
+    for (const texture of [brick, terrain, ...Object.values(roofs)]) {
       if (!texture || texture.anisotropy === anisotropy) continue;
       texture.anisotropy = anisotropy;
       texture.needsUpdate = true;
     }
     invalidate();
-  }, [gl, invalidate, brick, roofs]);
+  }, [gl, invalidate, brick, roofs, terrain]);
   return null;
 }
 
@@ -652,7 +654,7 @@ export default function ConstructionScene({
             onCreated={() => setReady(true)}
           >
             <ContextMonitor lost={() => setFailed(true)} />
-            <TextureFiltering brick={brick} roofs={roofMaps} />
+            <TextureFiltering brick={brick} roofs={roofMaps} terrain={terrain} />
             <color attach="background" args={["#edf1ec"]} />
             <ambientLight intensity={1.5} />
             <directionalLight position={[8, 15, 6]} intensity={2} />

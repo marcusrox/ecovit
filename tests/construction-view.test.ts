@@ -16,7 +16,14 @@ import {
   constructionGeometry,
   cameraClipping,
 } from "../src/editor/three/ConstructionScene";
-import { Mesh, MeshBasicMaterial, DoubleSide, Raycaster, Vector3 } from "three";
+import {
+  Mesh,
+  MeshBasicMaterial,
+  DoubleSide,
+  Raycaster,
+  Vector3,
+  OrthographicCamera,
+} from "three";
 import { roofFaces, type Roof } from "../src/domain/roofs";
 
 function fixture() {
@@ -51,7 +58,7 @@ it("projeta cotas, espessura, coordenadas e não modifica intenção", () => {
     expect(p.min).toEqual([0, 0, 30000]);
     expect(p.size).toEqual([40000, 1250, 28000]);
   }
-  expect(viewPoint([10000, 20000, 30000], [0, 0, 0])).toEqual([1, 3, -2]);
+  expect(viewPoint([10000, 20000, 30000], [0, 0, 0])).toEqual([1, 3, 2]);
   expect(doc).toEqual(before);
 });
 it("recorta a janela na altura global correta e mantém vazio atravessando a parede", () => {
@@ -318,7 +325,7 @@ it("cobertura sólida tem topo e fundo, sem parede interna na cumeeira", () => {
       const mesh = new Mesh(geometry, material);
       mesh.updateMatrixWorld();
       const hits = new Raycaster(
-        new Vector3(1.13, 10, -0.87),
+        new Vector3(1.13, 10, 0.87),
         new Vector3(0, -1, 0),
       ).intersectObject(mesh);
       expect(hits).toHaveLength(2);
@@ -370,17 +377,102 @@ it("laje negativa mantém topo e fundo e sua abertura não é tampada pela trian
   expect(geometry.boundingBox!.min.y).toBeCloseTo(-1.52);
   expect(
     new Raycaster(
-      new Vector3(1.5, 10, -1.5),
+      new Vector3(1.5, 10, 1.5),
       new Vector3(0, -1, 0),
     ).intersectObject(mesh),
   ).toHaveLength(0);
   expect(
     new Raycaster(
-      new Vector3(0.5, 10, -0.5),
+      new Vector3(0.5, 10, 0.5),
       new Vector3(0, -1, 0),
     ).intersectObject(mesh).length,
   ).toBeGreaterThan(0);
   geometry.dispose();
+  material.dispose();
+});
+it("planta assimétrica conserva lados, abertura e textura na vista superior 3D", () => {
+  const { doc } = fixture();
+  const contour = [
+    { x: 10000, y: 20000 },
+    { x: 70000, y: 20000 },
+    { x: 70000, y: 40000 },
+    { x: 30000, y: 40000 },
+    { x: 30000, y: 70000 },
+    { x: 10000, y: 70000 },
+  ];
+  const origin: [number, number, number] = [40000, 45000, 0];
+  const camera = new OrthographicCamera(-5, 5, 5, -5, 0.1, 100);
+  camera.position.set(0, 10, 0);
+  camera.up.set(0, 0, -1);
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld();
+  const screen = (x: number, y: number) => {
+    const p = new Vector3(...viewPoint([x, y, 0], origin)).project(camera);
+    return [p.x, -p.y];
+  };
+  // Literal screen directions, independent of the conversion under test.
+  for (const [x, y, sx, sy] of [
+    [10000, 20000, -0.6, -0.5],
+    [70000, 20000, 0.6, -0.5],
+    [10000, 70000, -0.6, 0.5],
+  ]) {
+    const projected = screen(x, y);
+    expect(projected[0]).toBeCloseTo(sx, 6);
+    expect(projected[1]).toBeCloseTo(sy, 6);
+  }
+  const part: ViewPart = {
+    id: "asymmetric-slab",
+    category: "slabs",
+    material: "concrete",
+    kind: "surface",
+    points: contour.map((p) => ({ ...p, z: 0 })),
+    depth: 1200,
+    holes: [
+      [
+        { x: 15000, y: 25000 },
+        { x: 25000, y: 25000 },
+        { x: 25000, y: 35000 },
+        { x: 15000, y: 35000 },
+      ],
+    ],
+  };
+  const geometry = constructionGeometry(part, origin, doc.project.base);
+  const material = new MeshBasicMaterial({ side: DoubleSide });
+  const mesh = new Mesh(geometry, material);
+  mesh.updateMatrixWorld();
+  const hits = (x: number, z: number) =>
+    new Raycaster(new Vector3(x, 10, z), new Vector3(0, -1, 0)).intersectObject(
+      mesh,
+    );
+  expect(hits(-2, -1.5)).toHaveLength(0); // Upper-left opening.
+  expect(hits(1, 1)).toHaveLength(0); // Missing lower-right arm of the L.
+  expect(hits(-2, 1).length).toBeGreaterThan(0); // Lower-left solid arm.
+  geometry.dispose();
+  const ground = constructionGeometry(
+    {
+      ...part,
+      category: "terrain",
+      material: "terrain-soft",
+      depth: 0,
+      holes: [],
+      textureOrigin: { x: 5000, y: 10000 },
+    },
+    origin,
+    doc.project.base,
+  );
+  const position = ground.getAttribute("position"),
+    uv = ground.getAttribute("uv");
+  // Moving toward the bottom of the plan must advance terrain texture V.
+  let top = 0,
+    bottom = 0;
+  for (let i = 0; i < position.count; i++) {
+    if (position.getZ(i) < position.getZ(top)) top = i;
+    if (position.getZ(i) > position.getZ(bottom)) bottom = i;
+  }
+  expect(position.getZ(top)).toBeCloseTo(-2.5);
+  expect(position.getZ(bottom)).toBeCloseTo(2.5);
+  expect(uv.getY(bottom)).toBeGreaterThan(uv.getY(top));
+  ground.dispose();
   material.dispose();
 });
 it("terreno fica em zero, conserva material/origem e tem filtro independente", () => {

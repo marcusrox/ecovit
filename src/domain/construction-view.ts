@@ -387,6 +387,6 @@ export function viewPoint(
   return [
     (p[0] - origin[0]) / 10000,
     (p[2] - origin[2]) / 10000,
-    -(p[1] - origin[1]) / 10000,
+    (p[1] - origin[1]) / 10000,
   ];
 }

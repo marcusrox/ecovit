@@ -17,7 +17,12 @@ async function snapshot(page: Page) {
     };
   });
 }
-async function open(page: Page, largeTerrain = false, terrainOnly = false) {
+async function open(
+  page: Page,
+  largeTerrain = false,
+  terrainOnly = false,
+  asymmetric = false,
+) {
   const doc = createProject("Construção 3D", {
       length: 2500,
       width: 1250,
@@ -27,11 +32,17 @@ async function open(page: Page, largeTerrain = false, terrainOnly = false) {
   const corners = [
     { x: 0, y: 0 },
     { x: 60000, y: 0 },
-    { x: 60000, y: 40000 },
-    { x: 0, y: 40000 },
+    { x: 60000, y: asymmetric ? 20000 : 40000 },
+    ...(asymmetric
+      ? [
+          { x: 25000, y: 20000 },
+          { x: 25000, y: 50000 },
+        ]
+      : []),
+    { x: 0, y: asymmetric ? 50000 : 40000 },
   ];
   doc.model.walls = corners.map((p, i) =>
-    makeWall(p, corners[(i + 1) % 4], 1250, floor.id, 28000, 1)!,
+    makeWall(p, corners[(i + 1) % corners.length], 1250, floor.id, 28000, 1)!,
   );
   doc.model.openings = [
     {
@@ -61,7 +72,19 @@ async function open(page: Page, largeTerrain = false, terrainOnly = false) {
       floorId: floor.id,
       thickness: 1200,
       contour: corners,
-      openings: [],
+      openings: asymmetric
+        ? [
+            {
+              id: crypto.randomUUID(),
+              contour: [
+                { x: 5000, y: 30000 },
+                { x: 15000, y: 30000 },
+                { x: 15000, y: 40000 },
+                { x: 5000, y: 40000 },
+              ],
+            },
+          ]
+        : [],
     },
   ];
   doc.model.roofs = [
@@ -129,6 +152,38 @@ async function enter(page: Page) {
   await expect(canvas).toHaveAttribute("data-camera", /.+/);
   return canvas;
 }
+
+test("T-050 planta assimétrica conserva orientação entre 2D e 3D @fluxo", async ({
+  page,
+}) => {
+  await open(page, false, false, true);
+  const before = await snapshot(page);
+  await page.screenshot({ path: ".tools/orientation-asymmetric-2d.png" });
+  const canvas = await enter(page);
+  await page.screenshot({ path: ".tools/orientation-asymmetric-3d.png" });
+  await page.getByRole("checkbox", { name: "Telhados", exact: true }).uncheck();
+  await page.getByRole("checkbox", { name: "Terreno", exact: true }).uncheck();
+  await page.getByRole("button", { name: "Enquadrar", exact: true }).click();
+  for (let i = 0; i < 3; i++)
+    await page
+      .getByRole("button", { name: "Girar à esquerda", exact: true })
+      .click();
+  for (let i = 0; i < 4; i++)
+    await page
+      .getByRole("button", { name: "Inclinar para cima", exact: true })
+      .click();
+  const pose = JSON.parse((await canvas.getAttribute("data-camera"))!);
+  expect(pose.position[0]).toBeCloseTo(pose.target[0], 6);
+  expect(pose.position[1]).toBeGreaterThan(pose.target[1]);
+  expect(pose.position[2]).toBeGreaterThan(pose.target[2]);
+  await page.screenshot({ path: ".tools/orientation-asymmetric-top.png" });
+  const after = await snapshot(page);
+  expect(after.doc).toEqual(before.doc);
+  expect(after.history).toEqual(before.history);
+  const saved = await canvas.getAttribute("data-camera");
+  await page.getByRole("button", { name: "Voltar ao 2D", exact: true }).click();
+  await expect(await enter(page)).toHaveAttribute("data-camera", saved!);
+});
 
 test("T-050 navegação, visibilidade e retorno preservam documento e câmera @fluxo", async ({
   page,
@@ -411,6 +466,10 @@ test("T-050 terreno acompanha os seis materiais e conserva o verde suave @fluxo"
     await expect(
       page.getByRole("status").filter({ hasText: /^Salvo$/ }),
     ).toBeVisible();
+    const materialIndex = images.length;
+    await page.screenshot({
+      path: `.tools/terrain-detail-2d-${materialIndex}.png`,
+    });
     const before = await snapshot(page),
       canvas = await enter(page);
     await page
@@ -433,6 +492,23 @@ test("T-050 terreno acompanha os seis materiais e conserva o verde suave @fluxo"
       expect([...pixel.subarray(0, 3)]).toEqual([238, 243, 232]);
       await page.screenshot({ path: ".tools/terrain-soft-3d.png" });
     }
+    const enlarge = page.getByRole("button", {
+      name: "Ampliar zoom",
+      exact: true,
+    });
+    await enlarge.click();
+    await enlarge.click();
+    await expect(page.getByTestId("3d-zoom-percentage")).toHaveText(
+      /^156,[23]%$/,
+    );
+    await page.screenshot({
+      path: `.tools/terrain-detail-3d-${materialIndex}-156.png`,
+    });
+    await enlarge.click();
+    await expect(page.getByTestId("3d-zoom-percentage")).toHaveText("195,3%");
+    await page.screenshot({
+      path: `.tools/terrain-detail-3d-${materialIndex}-195.png`,
+    });
     expect((await snapshot(page)).doc).toEqual(before.doc);
     await page
       .getByRole("button", { name: "Voltar ao 2D", exact: true })
@@ -478,7 +554,9 @@ test("T-050 coberturas apresentam padrões distintos no 3D @fluxo", async ({
     await enlarge.click();
     await enlarge.click();
     // 156.25% is a rounding boundary; camera arithmetic may land on either side.
-    await expect(zoom.getByTestId("3d-zoom-percentage")).toHaveText(/^156,[23]%$/);
+    await expect(zoom.getByTestId("3d-zoom-percentage")).toHaveText(
+      /^156,[23]%$/,
+    );
     await page.screenshot({ path: `.tools/roof-details-${type}-156.png` });
     await enlarge.click();
     await expect(zoom.getByTestId("3d-zoom-percentage")).toHaveText("195,3%");
