@@ -82,8 +82,8 @@ function brickTexture() {
   const ctx = canvas.getContext("2d")!;
   ctx.fillStyle = "#c89970";
   ctx.fillRect(0, 0, 512, 256);
-  ctx.strokeStyle = "#9e714c";
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#805331";
+  ctx.lineWidth = 7;
   ctx.beginPath();
   ctx.moveTo(0, 0);
   ctx.lineTo(512, 0);
@@ -246,6 +246,18 @@ function Part({
     [part, origin, base],
   );
   useEffect(() => () => g.dispose(), [g]);
+  const outline = useMemo(
+    () =>
+      part.category === "terrain" && part.kind === "surface"
+        ? new BufferGeometry().setFromPoints(
+            part.points.map(
+              (p) => new Vector3(...viewPoint([p.x, p.y, p.z], origin)),
+            ),
+          )
+        : null,
+    [part, origin],
+  );
+  useEffect(() => () => outline?.dispose(), [outline]);
   const position: Origin =
     part.kind === "box"
       ? viewPoint(
@@ -259,6 +271,11 @@ function Part({
       position={position}
       userData={{ entity: part.id, category: part.category }}
     >
+      {outline && (
+        <lineLoop geometry={outline}>
+          <lineBasicMaterial color="#64736e" toneMapped={false} />
+        </lineLoop>
+      )}
       {part.category === "terrain" ? (
         <meshBasicMaterial
           color="#ffffff"
@@ -509,6 +526,26 @@ function Navigation({
   return null;
 }
 
+function TextureFiltering({
+  brick,
+  roofs,
+}: {
+  brick: CanvasTexture;
+  roofs: Record<string, CanvasTexture | null>;
+}) {
+  const { gl, invalidate } = useThree();
+  useEffect(() => {
+    const anisotropy = Math.min(4, gl.capabilities.getMaxAnisotropy());
+    for (const texture of [brick, ...Object.values(roofs)]) {
+      if (!texture || texture.anisotropy === anisotropy) continue;
+      texture.anisotropy = anisotropy;
+      texture.needsUpdate = true;
+    }
+    invalidate();
+  }, [gl, invalidate, brick, roofs]);
+  return null;
+}
+
 function ContextMonitor({ lost }: { lost: () => void }) {
   const { gl } = useThree();
   useFrame(() => {
@@ -615,6 +652,7 @@ export default function ConstructionScene({
             onCreated={() => setReady(true)}
           >
             <ContextMonitor lost={() => setFailed(true)} />
+            <TextureFiltering brick={brick} roofs={roofMaps} />
             <color attach="background" args={["#edf1ec"]} />
             <ambientLight intensity={1.5} />
             <directionalLight position={[8, 15, 6]} intensity={2} />

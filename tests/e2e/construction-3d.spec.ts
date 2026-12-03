@@ -470,6 +470,25 @@ test("T-050 coberturas apresentam padrões distintos no 3D @fluxo", async ({
     const png = await canvas.screenshot();
     images.push(createHash("sha256").update(png).digest("hex"));
     await page.screenshot({ path: `.tools/roof-material-${type}.png` });
+    const zoom = page.getByRole("group", { name: "Zoom da visualização 3D" });
+    const enlarge = zoom.getByRole("button", {
+      name: "Ampliar zoom",
+      exact: true,
+    });
+    await enlarge.click();
+    await enlarge.click();
+    // 156.25% is a rounding boundary; camera arithmetic may land on either side.
+    await expect(zoom.getByTestId("3d-zoom-percentage")).toHaveText(/^156,[23]%$/);
+    await page.screenshot({ path: `.tools/roof-details-${type}-156.png` });
+    await enlarge.click();
+    await expect(zoom.getByTestId("3d-zoom-percentage")).toHaveText("195,3%");
+    await page.screenshot({ path: `.tools/roof-details-${type}-195.png` });
+    if (type === "ceramic") {
+      await page
+        .getByRole("checkbox", { name: "Telhados", exact: true })
+        .uncheck();
+      await page.screenshot({ path: ".tools/brick-details-195.png" });
+    }
     expect((await snapshot(page)).doc).toEqual(before.doc);
     await page
       .getByRole("button", { name: "Voltar ao 2D", exact: true })
