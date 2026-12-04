@@ -16,6 +16,7 @@ import {
   DoubleSide,
   ExtrudeGeometry,
   Float32BufferAttribute,
+  MOUSE,
   Path,
   PerspectiveCamera,
   RepeatWrapping,
@@ -443,6 +444,29 @@ function Navigation({
     controls.minPolarAngle = 0.06;
     controls.maxPolarAngle = Math.PI - 0.06;
     controls.minDistance = 0.1;
+    controls.mouseButtons.MIDDLE = MOUSE.PAN;
+    const releaseSpace = () => {
+      controls.mouseButtons.LEFT = MOUSE.ROTATE;
+    };
+    const keyDown = (event: KeyboardEvent) => {
+      if (
+        event.code !== "Space" ||
+        document.querySelector("dialog[open]") ||
+        (event.target instanceof Element &&
+          event.target.closest(
+            "input, textarea, select, button, [contenteditable]",
+          ))
+      )
+        return;
+      event.preventDefault();
+      controls.mouseButtons.LEFT = MOUSE.PAN;
+    };
+    const keyUp = (event: KeyboardEvent) => {
+      if (event.code === "Space") releaseSpace();
+    };
+    window.addEventListener("keydown", keyDown);
+    window.addEventListener("keyup", keyUp);
+    window.addEventListener("blur", releaseSpace);
     let referenceDistance = memory.current?.zoomReference ?? 0;
     const fit = () => {
       const b = latest.current.bounds;
@@ -560,6 +584,9 @@ function Navigation({
       change();
     };
     return () => {
+      window.removeEventListener("keydown", keyDown);
+      window.removeEventListener("keyup", keyUp);
+      window.removeEventListener("blur", releaseSpace);
       change();
       commands.current = null;
       controls.dispose();
@@ -751,7 +778,7 @@ export default function ConstructionScene({
                     ? "Todos os elementos estão ocultos. Ative a visibilidade no painel."
                     : !ready
                       ? "Preparando a cena 3D…"
-                      : "Arraste para girar · Roda: zoom · Botão direito: mover"}
+                      : "Arraste para girar · Roda: zoom · Meio/direito ou Espaço + arraste: mover"}
           </div>
           <div
             className={ui.zoom}

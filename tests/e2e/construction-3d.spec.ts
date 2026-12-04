@@ -153,6 +153,56 @@ async function enter(page: Page) {
   return canvas;
 }
 
+test("3D desloca com meio e Espaço sem alterar giro ou zoom @fluxo", async ({
+  page,
+}) => {
+  await open(page, false, true);
+  const before = await snapshot(page);
+  const canvas = await enter(page);
+  const pose = async () =>
+    JSON.parse((await canvas.getAttribute("data-camera"))!);
+  const offset = (p: { position: number[]; target: number[] }) =>
+    p.position.map((v, i) => v - p.target[i]);
+  const drag = async (button: "left" | "middle" | "right") => {
+    const box = (await canvas.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down({ button });
+    await page.mouse.move(
+      box.x + box.width / 2 + 60,
+      box.y + box.height / 2 + 30,
+      { steps: 5 },
+    );
+    await page.mouse.up({ button });
+  };
+  // Remove focus from the mode button, preserving its native Space activation.
+  await canvas.click();
+  for (const gesture of ["middle", "right", "space"] as const) {
+    const initial = await pose();
+    if (gesture === "space") await page.keyboard.down("Space");
+    await drag(gesture === "space" ? "left" : gesture);
+    if (gesture === "space") await page.keyboard.up("Space");
+    const moved = await pose();
+    expect(moved.target).not.toEqual(initial.target);
+    offset(moved).forEach((v, i) =>
+      expect(v).toBeCloseTo(offset(initial)[i], 8),
+    );
+    expect(moved.zoomReference).toBe(initial.zoomReference);
+  }
+  const initial = await pose();
+  await drag("left");
+  const rotated = await pose();
+  expect(rotated.target).toEqual(initial.target);
+  expect(offset(rotated)).not.toEqual(offset(initial));
+  await page.keyboard.down("Space");
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await page.keyboard.up("Space");
+  const blurred = await pose();
+  await drag("left");
+  expect((await pose()).target).toEqual(blurred.target);
+  expect(offset(await pose())).not.toEqual(offset(blurred));
+  expect(await snapshot(page)).toEqual({ ...before, mode: "3d" });
+});
+
 test("T-050 planta assimétrica conserva orientação entre 2D e 3D @fluxo", async ({
   page,
 }) => {
