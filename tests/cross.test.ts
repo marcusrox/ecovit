@@ -81,7 +81,7 @@ function coverage(d: Project, g = generate(d)) {
 }
 function current(
   d: Project,
-  convention: Composition["convention"] = "nominal-v15",
+  convention: Composition["convention"] = "nominal-v16",
 ) {
   const g = generate(d, convention);
   return {

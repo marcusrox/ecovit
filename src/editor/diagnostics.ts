@@ -11,11 +11,43 @@ export type DisplayDiagnostic = Diagnostic & {
   focus: Point;
 };
 
-// Presentation only: keep saved nominal-v10 results and their integrity checks intact.
+// Presentation only: keep saved results and their integrity checks intact.
 export function displayDiagnostics(doc: EditableProject): DisplayDiagnostic[] {
   const m = doc.project.base.width;
   return doc.generationState.diagnostics.flatMap((d): DisplayDiagnostic[] => {
     const fallback = { ...d, focus: { x: d.x, y: d.y } };
+    if (d.code === "grout-adjustment-target-missing") {
+      const output = doc.generated;
+      const floor =
+        output &&
+        ("floors" in output
+          ? output.floors.find((f) => f.floorId === d.floorId)
+          : "viewFloorId" in doc && doc.viewFloorId === d.floorId
+            ? output
+            : undefined);
+      const blocked = doc.generationState.diagnostics.some(
+        (cause) =>
+          cause.code === "roof-cut-incompatible" &&
+          cause.severity === "error" &&
+          cause.floorId === d.floorId &&
+          d.wallIds.some((id) => cause.wallIds.includes(id)) &&
+          floor &&
+          !floor.courses.some((row) =>
+            row.pieces.some((piece) =>
+              piece.wallIds.some((id) => cause.wallIds.includes(id)),
+            ),
+          ),
+      );
+      if (blocked)
+        return [
+          {
+            ...fallback,
+            severity: "info",
+            message:
+              "Ajuste de graute preservado e não aplicado: a composição das paredes está suspensa por um recorte de telhado incompatível. Resolva o recorte para verificar o alvo do graute; este aviso não confirma ausência de alvenaria.",
+          },
+        ];
+    }
     if (d.code !== "overlap") return [fallback];
     const walls = doc.model.walls.filter(
       (w) => w.floorId === d.floorId && d.wallIds.includes(w.id),

@@ -64,6 +64,7 @@ import { ChannelReinforcementCanvas } from "./ChannelReinforcement";
 import { ClampsCanvas, ClampsTooltip, type ClampHover } from "./Clamps";
 import { CompositionStatus } from "./CompositionStatus";
 import { displayDiagnostics } from "./diagnostics";
+import { DiagnosticDetails } from "./DiagnosticDetails";
 import { drawWallBand } from "./drawing/primitives";
 import { drawCoursePieces, drawWallOpenings } from "./drawing/shared";
 import { FloorReferenceLayer } from "./FloorReference";
@@ -181,6 +182,46 @@ export function Canvas({
   const courseWalls = walls.filter(
     (w) => wallMaximum(w) > (course - 1) * doc.project.base.height,
   );
+  const [diagnosticSelection, setDiagnosticSelection] = useState<{
+    project: typeof project;
+    floorId: string;
+    mode: typeof mode;
+    course: number;
+    key: string;
+  } | null>(null);
+  useEffect(() => {
+    setDiagnosticSelection(null);
+  }, [project, doc.viewFloorId, mode, course, tool, busy, wallViewOpen]);
+  const diagnosticGroups = new Map<
+    string,
+    { x: number; y: number; entries: typeof diagnostics }
+  >();
+  for (const d of diagnostics) {
+    if (
+      d.severity !== "error" ||
+      (mode !== "course" && !d.region) ||
+      (mode === "course" &&
+        d.region &&
+        !d.wallIds.every((id) => courseWalls.some((w) => w.id === id)))
+    )
+      continue;
+    const x = d.region ? d.focus.x : d.x + module / 2;
+    const y = d.region ? d.focus.y : d.y + module / 2;
+    const key = `${x}:${y}`;
+    const group = diagnosticGroups.get(key) ?? { x, y, entries: [] };
+    group.entries.push(d);
+    diagnosticGroups.set(key, group);
+  }
+  const activeDiagnostics =
+    diagnosticSelection?.project === project &&
+    diagnosticSelection.floorId === doc.viewFloorId &&
+    diagnosticSelection.mode === mode &&
+    diagnosticSelection.course === course &&
+    !busy &&
+    !wallViewOpen &&
+    (mode === "course" || tool === "select")
+      ? diagnosticGroups.get(diagnosticSelection.key)?.entries
+      : undefined;
   // Room draft cancellation must run before generic Escape handlers reset store listeners.
   const rooms = useRoomCanvas(doc, tool, camera, host, panning || spaceHeld);
   const imageCanvas = useReferenceImageCanvas(camera, size);
@@ -785,11 +826,16 @@ export function Canvas({
             terrain.isDragging() ||
             compass.isDragging() ||
             busy ||
-            (e.target as HTMLElement).closest("button")
+            ((e.target as HTMLElement).closest("button") &&
+              !(
+                (e.button === 1 || space.current) &&
+                (e.target as HTMLElement).closest("[data-diagnostic-marker]")
+              ))
           )
             return;
           const screen = pointer(e.clientX, e.clientY),
             p = world(screen);
+          setDiagnosticSelection(null);
           setChoices([]);
           setOpeningChoices([]);
           setChannelChoices([]);
@@ -1632,20 +1678,6 @@ export function Canvas({
                       strokeWidth={3}
                     />
                   )}
-                  <Circle
-                    name="diagnostic-marker"
-                    x={
-                      (d.region ? d.focus.x : d.x + module / 2) * camera.scale +
-                      camera.x
-                    }
-                    y={
-                      (d.region ? d.focus.y : d.y + module / 2) * camera.scale +
-                      camera.y
-                    }
-                    radius={9}
-                    stroke="#b74430"
-                    strokeWidth={3}
-                  />
                 </ReactFragment>
               ))}
           </Layer>
@@ -1693,6 +1725,48 @@ export function Canvas({
             <ClampsCanvas camera={camera} onHover={setClampHover} />
           )}
         </Stage>
+        {[...diagnosticGroups].map(([key, group], i) => {
+          const x = group.x * camera.scale + camera.x;
+          const y = group.y * camera.scale + camera.y;
+          if (x < 0 || y < 0 || x > size.width || y > size.height) return null;
+          return (
+            <button
+              key={key}
+              type="button"
+              data-diagnostic-marker
+              className={styles.diagnosticMarker}
+              style={{
+                left: x,
+                top: y,
+                pointerEvents: panning || spaceHeld ? "none" : undefined,
+              }}
+              aria-label={`Pendências no local ${i + 1}: ${group.entries.length} ocorrência(s)`}
+              title="Mostrar detalhes da pendência"
+              disabled={
+                busy || wallViewOpen || (mode === "plan" && tool !== "select")
+              }
+              onClick={() => {
+                if (space.current || gesture.current) return;
+                useStore.getState().choose(null);
+                useStore.getState().inspect({
+                  diagnosticWalls: [
+                    ...new Set(group.entries.flatMap((d) => d.wallIds)),
+                  ],
+                  preview: null,
+                  groutMode: false,
+                  groutCell: null,
+                });
+                setDiagnosticSelection({
+                  project,
+                  floorId: doc.viewFloorId,
+                  mode,
+                  course,
+                  key,
+                });
+              }}
+            />
+          );
+        })}
         <ClampsTooltip
           hover={clampHover}
           camera={camera}
@@ -1701,6 +1775,12 @@ export function Canvas({
         />
         {measurements.menu}
       </div>
+      {activeDiagnostics && (
+        <DiagnosticDetails
+          diagnostics={activeDiagnostics}
+          close={() => setDiagnosticSelection(null)}
+        />
+      )}
       {slabs.controls}
       {finishes.controls}
       {!walls.length &&

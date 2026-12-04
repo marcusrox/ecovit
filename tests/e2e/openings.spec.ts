@@ -138,7 +138,7 @@ test(
       "opening",
     ]);
     expect(initial.schemaVersion).toBe(CURRENT_PROJECT_FORMAT);
-    expect(initial.generated!.convention).toBe("nominal-v15");
+    expect(initial.generated!.convention).toBe("nominal-v16");
     await page
       .getByRole("button", { name: "Selecionar", exact: false })
       .first()

@@ -114,7 +114,7 @@ export function steelQuantities(doc: Project, busy = false): SteelReport {
     };
   if (
     doc.generationState.status !== "current" ||
-    doc.generated?.convention !== "nominal-v15"
+    doc.generated?.convention !== "nominal-v16"
   )
     return {
       available: false,

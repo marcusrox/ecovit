@@ -96,11 +96,15 @@ Nas operações novas, escolha pode continuar active ou ser revinculada somente 
 
 ## Diagnósticos
 
+Na nominal-v16, incompatibilidade entre perfis de tijolo comum compartilhado deixa de emitir `roof-cut-incompatible`: aplicar o corte horizontal mínimo definido no Caderno Técnico e manter o componente composto. Conservar esse erro para canaleta atravessada pelo telhado. Peças completas não recebem recorte; eixos e ligações são calculados depois da ocupação final, sem ignorar limites de material.
+
 Código estável, categoria, IDs, posição/faixa de fiadas, efeito e parâmetros de mensagem; interface deriva ações. Exemplos: opening-outside-wall, opening-off-grid, opening-overlap, opening-at-junction, channel-level-off-grid, adjustment-target-missing. Não emitir channel-support-unresolved ou grout-passage-unverified: essas verificações físicas estão fora do escopo. Remoção voluntária e ultrapassagem de d decorrente dela não são falhas. Conflitos geométricos continuam localizáveis conforme M2, sem apagar intenção arquitetônica.
 
 Na convenção vigente, a cruz suportada é composta. Erros exigem motivo específico: reservas incompatíveis, percurso sem padrão, altura inválida, vão invadindo encontro ou ajuste pendente. Mensagens mostram consequência no conjunto e número de paredes distintas, com floorId, IDs, posição e fiadas locais corretos. Localização realça o encontro e as paredes, preservando componentes independentes. Não usar nomes de marcos como causa operacional nem erro estrutural para ausência de parâmetros físicos.
 
 Para sobreposição colinear, a apresentação deriva de cada diagnóstico `overlap` os pares de paredes paralelas do mesmo pavimento com interseção de área positiva de suas faixas. Cada par tem uma entrada com IDs causadores, região exata e foco no centro da região, ordenada geometricamente; contatos sem área e compartilhamentos ortogonais não são esse conflito. A mensagem distingue os dois trechos causadores da quantidade de paredes do conjunto suspenso. Essa projeção é compartilhada pelos painéis de diagnósticos e pelo canvas em `src/editor/diagnostics.ts`, sem alterar o diagnóstico persistido nominal-v10, sua validação por recomputação ou a política de suspensão do conjunto. Conservar os campos e a apresentação existente para os demais códigos.
+
+Quando `roof-cut-incompatible` suspende todas as peças do conjunto associado, a apresentação de `grout-adjustment-target-missing` nas mesmas paredes/pavimento informa que o alvo do ajuste não pôde ser verificado por indisponibilidade da composição. Apresentar como informação dependente do recorte, sem afirmar ausência de alvenaria nem recomendar descarte por essa causa. Preservar código, ajuste e resultado persistidos; a projeção compartilhada dos painéis e marcadores não altera nominal-v15 ou os testes de integridade dos arquivos. Sem recorte bloqueante associado e ausência integral das peças do conjunto, manter o diagnóstico geométrico original. Resolver o recorte exige nova composição antes de decidir a elegibilidade real do eixo.
 
 ## Integridade de transformações
 

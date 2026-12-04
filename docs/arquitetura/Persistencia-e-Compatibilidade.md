@@ -1,5 +1,9 @@
 # Persistência e compatibilidade
 
+## Recortes simplificados em encontros — nominal-v16
+
+A composição vigente é nominal-v16. Resultados nominal-v15 e anteriores são descartados pelo leitor e recalculados a partir da intenção preservada; nominal-v16 continua sujeito à conferência exata por recomputação. O envelope permanece 48, sem campos novos de intenção ou migração SQL. Leitores anteriores recusam o resultado desconhecido em vez de interpretá-lo como nominal-v15. Alteração restrita ao corte horizontal mínimo dos tijolos compartilhados conforme o Caderno Técnico; canaletas conservam a validação existente.
+
 ## Complementos de paredes — T-051, formato 44 e nominal-v15
 
 Formato 44 admite `model.walls[].roofCompletion` opcional estrito, conforme Modelo e geometria. Ausência conserva a parede retangular; não materializar vínculo em legados 9–43. Campos novos em envelopes anteriores são recusados. Cliente/API validam referência no mesmo pavimento e igualdade dos planos vinculados com a projeção pura do telhado. Perfil autônomo conserva seus planos sem UUID órfão. Cópias e transporte são independentes; duplicação de pavimento remapeia roofId.
@@ -240,7 +244,7 @@ Fontes: PostgreSQL 18 — [JSON](https://www.postgresql.org/docs/18/datatype-jso
 
 ## Formato e leitores vigentes
 
-Arquivo JSON UTF-8 com extensão .ecovit e format="ecovit". Gravação usa schemaVersion=48; leitura aceita somente envelopes 9–48. O envelope não versiona as regras construtivas: a composição vigente é nominal-v15. Versões 1–8 e desconhecidas são recusadas antes de substituir o trabalho aberto; arquivos incompatíveis não substituem o trabalho aberto; registros IndexedDB anteriores não são consultados nem apagados.
+Arquivo JSON UTF-8 com extensão .ecovit e format="ecovit". Gravação usa schemaVersion=48; leitura aceita somente envelopes 9–48. O envelope não versiona as regras construtivas: a composição vigente é nominal-v16. Versões 1–8 e desconhecidas são recusadas antes de substituir o trabalho aberto; arquivos incompatíveis não substituem o trabalho aberto; registros IndexedDB anteriores não são consultados nem apagados.
 
 | Envelope lido | Normalização em memória para 30 |
 |---|---|
@@ -281,7 +285,7 @@ O formato 31 acrescenta `model.texts`, obrigatório mesmo vazio, validado pelo m
 
 Campos obrigatórios: format, schemaVersion, project, model, adjustments, generated, generationState e metadata. project contém identificação, unidades/base, origem, referência inicial opcional de altura e configurações comuns; model contém terrain/floors/walls/openings/slabs/measurements/texts/roomLabels/roomBoundaries/referenceImages/imageElements/customImageAssets; adjustments contém junctions/channels/grout. Não persistir DOM/Konva, funções, câmera, histórico ou rascunhos. A versão de migração SQL e remoteVersion são independentes de schemaVersion.
 
-Validar com Zod e funções de domínio a estrutura estrita, relações, conteúdo de imagens, transformações e limites antes de substituir o projeto atual. Pendência geométrica íntegra pode ser transportada; laje inválida não é rascunho persistível. Um documento current exige resultado completo nominal-v15 por pavimento, diagnósticos agregados iguais aos do estado e conferência exata por recomputação, não apenas contagem de peças. Outdated exige generated=null e diagnósticos derivados vazios.
+Validar com Zod e funções de domínio a estrutura estrita, relações, conteúdo de imagens, transformações e limites antes de substituir o projeto atual. Pendência geométrica íntegra pode ser transportada; laje inválida não é rascunho persistível. Um documento current exige resultado completo nominal-v16 por pavimento, diagnósticos agregados iguais aos do estado e conferência exata por recomputação, não apenas contagem de peças. Outdated exige generated=null e diagnósticos derivados vazios.
 
 O formato 18 acrescenta terrain.compass opcional, com visible, center, size e angle; ausência significa rosa desligada, sem transformação prévia. Ocultar conserva os ajustes no arquivo. Recusar compass em envelopes 9–17, inclusive null ou visible=false; normalizar os arquivos antigos somente em memória, sem alterar sua origem. Validar estrutura estrita, finitude, precisão, tamanho e caixa rotacionada mesmo quando oculta. Leitores limitados a 17 recusam arquivos 18, sem perda silenciosa da orientação gráfica. Não serializar desenho vetorial, alças ou estado do gesto. A rosa acompanha a cópia do projeto e o terreno global entre pavimentos; exclusão do terreno remove sua configuração, restaurável pelo histórico.
 

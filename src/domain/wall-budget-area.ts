@@ -46,7 +46,7 @@ export function wallBudgetAreas(doc: Project, busy = false) {
     };
   if (
     doc.generationState.status !== "current" ||
-    doc.generated?.convention !== "nominal-v15"
+    doc.generated?.convention !== "nominal-v16"
   )
     return {
       available: false as const,

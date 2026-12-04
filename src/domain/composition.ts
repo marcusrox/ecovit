@@ -70,7 +70,7 @@ export type Component = {
   phase: 0 | 1;
 };
 export type Composition = {
-  convention: "nominal-v15";
+  convention: "nominal-v16";
   channels?: ChannelBand[];
   grouts?: GroutAxis[];
   clamps?: Clamp[];
@@ -316,7 +316,7 @@ function composeFloor(doc: Project): Composition {
   const { width: m, height: h } = doc.project.base,
     floor = doc.model.floors[0];
   const result: Composition = {
-    convention: "nominal-v15",
+    convention: "nominal-v16",
     courses: [],
     components: [],
     diagnostics: [],
@@ -690,16 +690,25 @@ function applyRoofCuts(doc: Project, result: Composition) {
       const owners = piece.wallIds.map((id) => walls.get(id)!).filter(Boolean);
       const roofWalls = owners.filter((w) => w.roofCompletion);
       if (!roofWalls.length) return true;
-      const cutWall = roofWalls.find((w) => {
-        const s = wallPosition(w, piece);
-        return (
-          wallMinimum(
-            w,
-            s,
-            s + (w.a.y === w.b.y ? piece.width : piece.height),
-          ) < row.top
-        );
+      // A shared brick may extend past one owner's end. Evaluate only the
+      // portion actually occupied by each wall, never an extrapolated roof.
+      const limits = owners.map((w) => {
+        const axis = w.a.y === w.b.y ? "x" : "y";
+        const b = bounds(w, doc.project.base.width);
+        const start = Math.min(w.a[axis], w.b[axis]);
+        const from = Math.max(piece[axis], b[axis]) - start;
+        const to =
+          Math.min(
+            piece[axis] + (axis === "x" ? piece.width : piece.height),
+            b[axis] + (axis === "x" ? b.width : b.height),
+          ) - start;
+        return { wall: w, from, to, height: wallMinimum(w, from, to) };
       });
+      const minimumHeight = Math.min(...limits.map((l) => l.height));
+      if (minimumHeight >= row.top) return true;
+      const cutWall = limits.find(
+        (l) => l.wall.roofCompletion && l.height < row.top,
+      )?.wall;
       if (!cutWall) return true;
       const report = (message: string) => {
         const component = result.components.find((c) =>
@@ -722,25 +731,33 @@ function applyRoofCuts(doc: Project, result: Composition) {
         return report(
           "O limite do telhado atravessa uma canaleta. Ajuste a configuração; não há adaptação estrutural automática.",
         );
-      const cutFrom = wallPosition(cutWall, piece);
-      const cutTo =
-        cutFrom + (cutWall.a.y === cutWall.b.y ? piece.width : piece.height);
-      const commonHeight = wallMinimum(cutWall, cutFrom, cutTo);
       if (
-        owners.length > 1 &&
-        !owners.every((w) => {
-          const s = wallPosition(w, piece);
-          return wallProfile(
-            w,
-            s,
-            s + (w.a.y === w.b.y ? piece.width : piece.height),
-          ).every((p) => p.z === commonHeight);
-        })
+        limits.some(
+          (l) => l.wall.roofCompletion?.mode === "steps" && l.height < row.top,
+        )
       )
-        return report(
-          "Recorte em peça compartilhada de encontro exige configuração compatível. Ajuste os complementos; nenhum corte transversal é presumido.",
+        return false;
+      const incompatible =
+        owners.length > 1 &&
+        !limits.every((l) =>
+          wallProfile(l.wall, l.from, l.to).every((p) => p.z === minimumHeight),
         );
-      if (cutWall.roofCompletion!.mode === "steps") return false;
+      if (incompatible) {
+        if (minimumHeight <= row.bottom) return false;
+        const axis = piece.width >= piece.height ? "x" : "y";
+        const from = piece[axis];
+        const to = from + (axis === "x" ? piece.width : piece.height);
+        piece.cut = {
+          axis,
+          polygon: [
+            { s: from, z: row.bottom },
+            { s: to, z: row.bottom },
+            { s: to, z: minimumHeight },
+            { s: from, z: minimumHeight },
+          ],
+        };
+        return true;
+      }
       const axis = cutWall.a.y === cutWall.b.y ? "x" : "y";
       const from = wallPosition(cutWall, piece),
         to = from + (axis === "x" ? piece.width : piece.height);
@@ -772,7 +789,7 @@ export type FloorComposition = Omit<Composition, "convention"> & {
   floorId: string;
 };
 export type ProjectComposition = {
-  convention: "nominal-v15";
+  convention: "nominal-v16";
   floors: FloorComposition[];
   diagnostics: Diagnostic[];
 };
@@ -788,7 +805,7 @@ export function floorView(
     doc.generated && "floors" in doc.generated
       ? (() => {
           const f = doc.generated.floors.find((f) => f.floorId === floorId);
-          return f ? { ...f, convention: "nominal-v15" as const } : null;
+          return f ? { ...f, convention: "nominal-v16" as const } : null;
         })()
       : doc.generated;
   return {
@@ -859,7 +876,7 @@ export function generate(doc: Project): ProjectComposition {
       };
     });
   return {
-    convention: "nominal-v15",
+    convention: "nominal-v16",
     floors,
     diagnostics: floors.flatMap((f) => f.diagnostics),
   };

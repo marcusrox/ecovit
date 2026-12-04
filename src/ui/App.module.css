@@ -661,6 +661,57 @@ button.iconButton {
   width: 100%;
   touch-action: none;
 }
+.editorApp button.diagnosticMarker {
+  position: absolute;
+  z-index: 3;
+  transform: translate(-50%, -50%);
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+  border: 3px solid #b74430;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+.editorApp button.diagnosticMarker:hover,
+.editorApp button.diagnosticMarker:focus-visible {
+  background: #bd493030;
+  outline: 2px solid #214c40;
+  outline-offset: 3px;
+}
+.diagnosticDetails {
+  position: absolute;
+  z-index: 6;
+  top: 56px;
+  left: 16px;
+  width: min(390px, calc(100% - 32px));
+  max-height: calc(100% - 130px);
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid #b74430;
+  border-radius: 8px;
+  background: #fffefb;
+  box-shadow: 0 3px 12px #173a2b24;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.diagnosticDetails h3 {
+  margin: 0;
+}
+.diagnosticDetails .propertyActions {
+  display: grid;
+  gap: 6px;
+}
+.diagnosticDetails .propertyGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #e0e7df;
+  line-height: 1.5;
+}
 .clampTooltip {
   position: absolute;
   z-index: 5;

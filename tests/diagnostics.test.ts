@@ -5,9 +5,11 @@ import {
   makeWall,
   type Project,
 } from "../src/domain/project";
-import { generate } from "../src/domain/composition";
+import { generate, floorView } from "../src/domain/composition";
 import { parseFile } from "../src/persistence/document";
 import { displayDiagnostics } from "../src/editor/diagnostics";
+import { fitWallToRoof } from "../src/domain/wall-roof";
+import { toggleGrout } from "../src/domain/grout";
 
 function fixture() {
   const d = createProject("Sobreposição", {
@@ -42,6 +44,137 @@ function current(d: Project) {
   };
   return d;
 }
+
+function blockedRoofFixture() {
+  const d = fixture();
+  const floorId = d.model.floors[0].id;
+  d.model.walls = [
+    makeWall({ x: 0, y: 0 }, { x: 0, y: 20000 }, 1250, floorId, 28000, 1)!,
+    makeWall({ x: 1250, y: 0 }, { x: 20000, y: 0 }, 1250, floorId, 28000, 1)!,
+  ];
+  const roof = {
+    id: crypto.randomUUID(),
+    floorId,
+    name: "Cobertura",
+    x: 0,
+    y: 0,
+    width: 20000,
+    depth: 20000,
+    height: 30000,
+    pitch: 2000,
+    kind: "shed" as const,
+    orientation: "right" as const,
+    eaves: { left: 0, right: 0, top: 0, bottom: 0 },
+  };
+  d.model.roofs = [roof];
+  for (const w of d.model.walls)
+    w.roofCompletion = fitWallToRoof(w, roof, 1250, "cut");
+  // Shared ordinary bricks now compose. A channel crossed by the roof still
+  // suspends masonry, so dependent grout diagnostics must remain distinguishable.
+  d.project.channelLevels = [{ id: crypto.randomUUID(), top: 30800 }];
+  return toggleGrout(
+    d,
+    { x: 0, y: 10000, wallIds: [d.model.walls[0].id] },
+    false,
+  );
+}
+
+describe("Graute dependente de recorte bloqueante", () => {
+  it("explica verificação indisponível sem acusar ausência de parede ou alterar o arquivo", () => {
+    const d = current(blockedRoofFixture());
+    const before = JSON.stringify(d);
+    expect(
+      d.generated!.diagnostics.some((r) => r.code === "roof-cut-incompatible"),
+    ).toBe(true);
+    expect(d.generated!.floors[0].courses.every((r) => !r.pieces.length)).toBe(
+      true,
+    );
+    const row = displayDiagnostics(d).find(
+      (r) => r.code === "grout-adjustment-target-missing",
+    )!;
+    expect(row).toMatchObject({
+      severity: "info",
+      adjustmentIds: [d.adjustments.grout[0].id],
+    });
+    expect(row.message).toContain("Resolva o recorte para verificar o alvo");
+    expect(
+      displayDiagnostics(floorView(d, d.model.floors[0].id)).find(
+        (r) => r.code === "grout-adjustment-target-missing",
+      )!.severity,
+    ).toBe("info");
+    expect(JSON.stringify(d)).toBe(before);
+    expect(parseFile(before)).toEqual(d);
+    const restored = structuredClone(d);
+    for (const w of restored.model.walls) delete w.roofCompletion;
+    current(restored);
+    expect(
+      displayDiagnostics(restored).some(
+        (r) => r.code === "grout-adjustment-target-missing",
+      ),
+    ).toBe(false);
+    expect(restored.generated!.floors[0].grouts).toContainEqual(
+      expect.objectContaining({
+        x: 0,
+        y: 10000,
+        origins: [expect.stringContaining("manual:")],
+      }),
+    );
+    expect(restored.adjustments).toEqual(d.adjustments);
+  });
+
+  it("mantém erro de alvo ausente em parede independente do recorte", () => {
+    let d = blockedRoofFixture();
+    const independent = makeWall(
+      { x: 40000, y: 0 },
+      { x: 50000, y: 0 },
+      1250,
+      d.model.floors[0].id,
+      28000,
+      1,
+    )!;
+    d.model.walls.push(independent);
+    d = toggleGrout(d, { x: 55000, y: 0, wallIds: [independent.id] }, false);
+    const rows = displayDiagnostics(current(d)).filter(
+      (r) => r.code === "grout-adjustment-target-missing",
+    );
+    expect(rows).toHaveLength(2);
+    expect(
+      rows.find((r) => r.wallIds.includes(d.model.walls[0].id))!.severity,
+    ).toBe("info");
+    const missing = rows.find((r) => r.wallIds.includes(independent.id))!;
+    expect(missing.severity).toBe("error");
+    expect(missing.message).toContain("sem alvenaria");
+  });
+
+  it("não confunde recorte de outro pavimento nem componente ainda composto", () => {
+    const d = current(blockedRoofFixture());
+    const causes = d.generationState.diagnostics.filter(
+      (r) => r.code === "roof-cut-incompatible",
+    );
+    const floorId = causes[0].floorId;
+    for (const cause of causes) cause.floorId = crypto.randomUUID();
+    expect(
+      displayDiagnostics(d).find(
+        (r) => r.code === "grout-adjustment-target-missing",
+      )!.severity,
+    ).toBe("error");
+    for (const cause of causes) cause.floorId = floorId;
+    d.generated!.floors[0].courses[0].pieces.push({
+      id: "probe",
+      x: 0,
+      y: 0,
+      width: 1250,
+      height: 1250,
+      kind: "half",
+      wallIds: [d.model.walls[0].id],
+    });
+    expect(
+      displayDiagnostics(d).find(
+        (r) => r.code === "grout-adjustment-target-missing",
+      )!.severity,
+    ).toBe("error");
+  });
+});
 
 describe("T-020 diagnóstico localizado de sobreposição", () => {
   it("identifica somente o par e a região real, preservando a suspensão e os resultados salvos", () => {

@@ -289,7 +289,7 @@ it.each([false, true])(
       customImageAssets: [],
     });
     expect(s.doc!.adjustments).toEqual(original.adjustments);
-    expect(s.doc!.generated!.convention).toBe("nominal-v15");
+    expect(s.doc!.generated!.convention).toBe("nominal-v16");
     expect(
       s.doc!.generated!.floors[0].courses[41].pieces.length,
     ).toBeGreaterThan(0);
@@ -359,7 +359,7 @@ it.each([false, true])(
     {
       await s.retry();
       expect(useStore.getState().doc!.generated!.convention).toBe(
-        "nominal-v15",
+        "nominal-v16",
       );
     }
   },

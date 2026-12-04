@@ -43,7 +43,7 @@ export function root(
     ...data,
     generated: output
       ? {
-          convention: "nominal-v15",
+          convention: "nominal-v16",
           floors: [{ ...output, floorId: viewFloorId }],
           diagnostics: output.diagnostics,
         }

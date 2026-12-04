@@ -238,6 +238,7 @@ const generated = z
       "nominal-v13",
       "nominal-v14",
       "nominal-v15",
+      "nominal-v16",
     ]),
     floors: z.array(composition).min(1).max(4),
     diagnostics: z.array(diagnostic),
@@ -1566,7 +1567,7 @@ export function validateProject(
   )
     throw new Error("Arquivo inválido: telhados em formato anterior.");
   const doc = (
-    parsed.data.generated && parsed.data.generated.convention !== "nominal-v15"
+    parsed.data.generated && parsed.data.generated.convention !== "nominal-v16"
       ? {
           ...parsed.data,
           generated: null,

@@ -49,7 +49,7 @@ export function quantities(doc: Project, busy = false): QuantityReport {
     };
   if (
     doc.generationState.status !== "current" ||
-    doc.generated?.convention !== "nominal-v15"
+    doc.generated?.convention !== "nominal-v16"
   )
     return {
       available: false,
