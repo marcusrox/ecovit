@@ -1,18 +1,48 @@
 import type { Opening, Point } from "./project";
 import { orientationCount } from "./opening-appearance";
+import { cobogoCellHoles } from "./cobogo";
 
 export type SymbolStroke = { points: Point[]; dashed: boolean };
 
 // Shared schematic geometry, in the same units as the supplied opening box.
 export function openingSymbolStrokes(
-  o: Pick<Opening, "kind" | "appearance">,
+  o: Pick<Opening, "kind" | "appearance" | "cobogo">,
   horizontal: boolean,
   x: number,
   y: number,
   width: number,
   height: number,
 ): SymbolStroke[] {
-  if (o.kind === "opening" || width <= 0 || height <= 0) return [];
+  if (width <= 0 || height <= 0) return [];
+  if (o.kind === "opening") {
+    if (!o.cobogo) return [];
+    const along = horizontal ? width : height,
+      across = horizontal ? height : width;
+    const count = Math.max(1, Math.min(16, Math.round(along / across)));
+    const cell = along / count;
+    const map = (u: number, v: number): Point =>
+      horizontal ? { x: x + u, y: y + v } : { x: x + width - v, y: y + u };
+    const strokes: SymbolStroke[] = [
+      {
+        points: [
+          [0, 0],
+          [along, 0],
+          [along, across],
+          [0, across],
+          [0, 0],
+        ].map(([u, v]) => map(u, v)),
+        dashed: false,
+      },
+    ];
+    const motif = cobogoCellHoles(o.cobogo);
+    for (let i = 0; i < count; i++) {
+      for (const hole of motif) {
+        const points = hole.map((p) => map((i + p.x) * cell, p.y * across));
+        strokes.push({ points: [...points, points[0]], dashed: false });
+      }
+    }
+    return strokes;
+  }
   if (!o.appearance) {
     if (o.kind === "door")
       return [

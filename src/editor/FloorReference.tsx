@@ -28,6 +28,15 @@ export function FloorReferenceLayer({
           ctx.globalAlpha = 0.6;
           ctx.lineWidth = 1.25;
           ctx.setLineDash([5, 4]);
+          for (const finish of doc.model.floorFinishes ?? []) {
+            if (finish.floorId !== floorId) continue;
+            ctx.beginPath();
+            finish.contour.forEach((p, i) =>
+              i ? ctx.lineTo(xx(p.x), yy(p.y)) : ctx.moveTo(xx(p.x), yy(p.y)),
+            );
+            ctx.closePath();
+            ctx.stroke();
+          }
           for (const slab of slabs)
             for (const ring of [
               slab.contour,

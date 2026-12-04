@@ -1,5 +1,9 @@
 # Estado, histórico e operações
 
+## Pisos — T-052
+
+Pisos são intenção independente da composição nominal. Comparação de insumos exclui floorFinishes; criação/edição/remoção e desfazer/refazer preservam resultado e diagnósticos, inclusive desatualizados. Confirmação usa o fluxo existente após mesclar a vista local, valida a coleção e recusa alterar pisos de outro pavimento ativo fora da operação floor. Prévia reside em floorFinishDraft, incluindo valores de formulário ainda transitórios quando informados durante o desenho. Novo piso confirma diretamente ao fechar contorno válido, em uma única operação; configurações iniciais de peça são 40 × 40 cm. Formulário de piso confirmado e redesenho existente conservam confirmação por Aplicar; arraste e amostras são transitórios. Undo cancela desenho pendente antes de viajar no histórico. Mudanças de contexto limpam prévias; formulários participam das guardas de edição pendente. Falha de gravação conserva intenção em memória/download e estado real de salvamento.
+
 ## Complemento de paredes — T-051
 
 Aplicar/trocar/remover complemento confirma diretamente em uma operação, sem prévia. Antes de validar um candidato confirmado, reconciliar as paredes com o estado anterior: edição geométrica efetiva remove complemento/vínculo; alteração compatível do telhado atualiza seus planos; perda geométrica de cobertura congela os planos sem referência; exclusão direta do telhado restaura paredes ainda vinculadas. Cópias remapeiam os vínculos e conservam perfis. Não converter falha de cálculo/salvamento em desligamento. Histórico guarda as alterações conjuntas e recálculo acontece depois do candidato completo, sem salvamento por parede. As alterações dos planos são insumos do motor mesmo quando a ação original é edição do telhado.

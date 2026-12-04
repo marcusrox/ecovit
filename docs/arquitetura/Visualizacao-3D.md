@@ -1,5 +1,11 @@
 # Visualização 3D
 
+## Camadas de pisos — T-052
+
+Projetar cada Piso em duas superfícies extrudadas para baixo a partir dos respectivos topos: contrapiso em concreto e acabamento com mapa local. Categoria floorFinishes segue a visibilidade do pavimento, independente de ocultar a laje para inspeção. Não criar malhas por peça. UV usa comprimento/largura declarados e origem no primeiro vértice, com imagem de duas peças por direção. Desenhos são os mesmos da Planta; cotas pertencem ao Caderno Técnico. Cache Canvas limitado ao catálogo; mapas GPU são compartilhados por padrão na cena, recebem anisotropia e são descartados ao desmontar. Enquadramento/clipping incluem deslocamentos negativos.
+
+Vãos com `cobogo` confirmado recebem preenchimento perfurado na categoria de aberturas, usando a posição, largura, base, altura e espessura da parede hospedeira. Extrudar superfície com todos os recortes separados de cada motivo, com furos reais de lado a lado, sem tampa/vidro sobre os recortes, uma malha por vão; cor declarada por cobogoColor ou neutra clara na ausência, com descarte pelo ciclo existente. cobogoSize escala os motivos e sua repetição em 0,5/1/1,5; médio preserva a geometria anterior. Posição do painel e espessura permanecem iguais. Formas compartilhadas com Planta e prévia das propriedades; limites de repetição são convenção visual do Caderno Técnico. Vão sem escolha continua vazio. Sem folhas/caixilhos para cobogó, sem inferência de produto ou alteração da composição nominal.
+
 ## Situação e responsabilidade — T-050
 
 Contrato de [RF-26](../Ecovit-PRD.md#rf-26--visualização-3d-da-construção), implementado pela [T-050](../tasks/T-050-Visualizacao-3D-da-Construcao.md). A situação da verificação técnica e do aceite manual está registrada na task. A vista é arquitetônica e somente de consulta: deriva volumes da intenção confirmada, sem representar a composição peça a peça nem comprovar apoio, resistência ou viabilidade construtiva.

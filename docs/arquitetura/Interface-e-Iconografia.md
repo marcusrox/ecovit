@@ -1,5 +1,9 @@
 # Interface e iconografia
 
+## Piso — T-052
+
+Ferramenta Piso ao lado de Laje, com nome semântico central `floorFinish→PanelsTopLeft`, ícone da família existente. Reutilizar toolButton, propriedades, field/unitInput, ações e recolhimento. Seletor de elementos identifica cada piso pela ordem estável da coleção. Prévia tem nome acessível do padrão; campos indicam unidades e deslocamento com sinal. Contorno fino é apresentação, não espessura física. Padrão detalhado não implica quantidade ou paginação executiva.
+
 ## Ajuda da referência de telhado — T-051
 
 Quando a parede não tem telhado compatível, o painel apresenta botão compacto `Icon/help→CircleQuestionMark` ao lado da mensagem local. Reusar a família de contorno e `iconButton`, com nome acessível, dica curta e estado `aria-expanded`/`aria-controls`. Clique ou Enter/Espaço expande as regras no `infoBox` existente, permitindo consulta em dispositivos de toque e somente leitura. Não depender apenas de tooltip nem persistir o estado da ajuda. Elegibilidade e regras da lista pertencem a Editor e interação.

@@ -92,6 +92,18 @@ export function floorPlanBounds(
         height: Math.max(...ys) - y,
       });
     }
+  if (includeSlabs)
+    for (const finish of doc.model.floorFinishes ?? []) {
+      if (!floorIds.includes(finish.floorId)) continue;
+      const xs = finish.contour.map((p) => p.x),
+        ys = finish.contour.map((p) => p.y);
+      boxes.push({
+        x: Math.min(...xs),
+        y: Math.min(...ys),
+        width: Math.max(...xs) - Math.min(...xs),
+        height: Math.max(...ys) - Math.min(...ys),
+      });
+    }
   if (!boxes.length) return null;
   const x = Math.min(...boxes.map((b) => b.x)),
     y = Math.min(...boxes.map((b) => b.y));

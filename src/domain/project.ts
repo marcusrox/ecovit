@@ -136,6 +136,9 @@ export type Opening = {
   wallId: string;
   kind: "door" | "window" | "opening";
   appearance?: OpeningAppearance;
+  cobogo?: import("./cobogo").CobogoPattern;
+  cobogoSize?: import("./cobogo").CobogoSize;
+  cobogoColor?: string;
   material?: OpeningMaterial;
   offset: number;
   width: number;
@@ -177,6 +180,7 @@ export type Tool =
   | "select"
   | "wall"
   | "slab"
+  | "floor-finish"
   | "measure"
   | "room"
   | "room-boundary"
@@ -226,6 +230,7 @@ export type Project = {
     walls: Wall[];
     openings: Opening[];
     slabs: Slab[];
+    floorFinishes?: import("./floor-finishes").FloorFinish[];
     roofs?: Roof[];
     measurements: Measurement[];
     roomLabels: RoomLabel[];
@@ -324,6 +329,7 @@ export function createProject(
       texts: [],
       openings: [],
       slabs: [],
+      floorFinishes: [],
       roofs: [],
       measurements: [],
       roomLabels: [],

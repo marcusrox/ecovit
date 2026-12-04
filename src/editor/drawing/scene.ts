@@ -1,4 +1,5 @@
 import { isPlanMeasurement } from "../../domain/measurements";
+import { drawFloorFinish } from "../floor-finish-textures";
 import { wallMaximum } from "../../domain/wall-roof";
 import { drawWallBand, objectPlacement, clampPoints } from "./primitives";
 import { bounds, type LocalProject, type Point } from "../../domain/project";
@@ -91,6 +92,8 @@ export function sceneBounds(
       );
   } else {
     for (const slab of doc.model.slabs) points.push(...slab.contour);
+    for (const finish of doc.model.floorFinishes ?? [])
+      points.push(...finish.contour);
     if (scene.object)
       doc.model.imageElements.forEach((e) => points.push(...elementCorners(e)));
     if (scene.image)
@@ -254,6 +257,7 @@ export function drawScene(
       ctx.restore();
     }
     doc.model.slabs.forEach((s) => drawSlab(ctx, s, camera));
+    doc.model.floorFinishes?.forEach((f) => drawFloorFinish(ctx, f, camera));
     if (scene.object)
       for (const e of doc.model.imageElements) {
         const bitmap = resources.object.get(

@@ -45,6 +45,10 @@ import {
 import { Canvas } from "../editor/Canvas";
 import { SlabProperties, deleteSlabSelection } from "../editor/Slabs";
 import {
+  FloorFinishProperties,
+  deleteFloorFinishSelection,
+} from "../editor/FloorFinishes";
+import {
   OpeningProperties,
   OpeningSettingsDialog,
   Diagnostics,
@@ -537,6 +541,7 @@ function Properties({
 function EditorApp() {
   const wallViewOpen = useStore((s) => s.wallViewOpen);
   const textDraft = useStore((s) => s.textDraft);
+  const floorFinishDraft = useStore((s) => s.floorFinishDraft);
   const mode = useStore((s) => s.mode);
   const groutMode = useStore((s) => s.groutMode);
   const selected = useStore((s) => s.select),
@@ -618,6 +623,7 @@ function EditorApp() {
   );
   const changeTool = useCallback((t: Tool) => {
     useStore.getState().inspect({
+      floorFinishDraft: null,
       textDraft: null,
       imageDraft: null,
       imageOpacity: null,
@@ -648,6 +654,7 @@ function EditorApp() {
       groutCell: null,
       channelBand: null,
       pendingOpening: null,
+      floorFinishDraft: null,
       slabDraft: null,
       slabEditing: false,
     });
@@ -723,6 +730,7 @@ function EditorApp() {
         e.preventDefault();
         if (
           s.imageDraft ||
+          s.floorFinishDraft ||
           s.slabDraft ||
           s.slabEditing ||
           s.objectDraft ||
@@ -757,7 +765,8 @@ function EditorApp() {
             { ...s.doc, model: { ...s.doc.model, terrain: null } },
             "terrain",
           );
-        } else if (deleteSlabSelection()) return;
+        } else if (deleteFloorFinishSelection()) return;
+        else if (deleteSlabSelection()) return;
         else void s.commit(removeElement(s.doc, s.select));
         s.choose(null);
       }
@@ -1423,6 +1432,23 @@ function EditorApp() {
                     <span className={styles.toolButtonLabel}>Laje</span>
                   </button>
                 )}
+                {mode === "plan" && (
+                  <button
+                    className={`${styles.iconText} ${styles.toolButton} ${tool === "floor-finish" ? styles.active : ""}`}
+                    aria-label="Piso"
+                    title="Desenhar piso"
+                    data-tooltip="Desenhar piso"
+                    aria-pressed={tool === "floor-finish"}
+                    disabled={busy || readonly}
+                    onClick={() => {
+                      changeTool("floor-finish");
+                      useStore.getState().choose(null);
+                    }}
+                  >
+                    <Icon name="floorFinish" />
+                    <span className={styles.toolButtonLabel}>Piso</span>
+                  </button>
+                )}
                 {mode === "plan" &&
                   (["door", "window", "opening"] as const).map((kind) => (
                     <button
@@ -1499,6 +1525,7 @@ function EditorApp() {
                     onClick={() => {
                       changeTool("select");
                       useStore.getState().inspect({
+                        floorFinishDraft: null,
                         slabDraft: null,
                         slabEditing: false,
                         pendingOpening: null,
@@ -1528,6 +1555,7 @@ function EditorApp() {
                   (!!editingDoc!.model.texts.length ||
                     !!editingDoc!.model.terrain ||
                     !!editingDoc!.model.slabs.length ||
+                    !!editingDoc!.model.floorFinishes?.length ||
                     !!editingDoc!.model.imageElements.length ||
                     !!editingDoc!.model.roomLabels.length ||
                     !!editingDoc!.model.roomBoundaries.length ||
@@ -1564,6 +1592,9 @@ function EditorApp() {
                         editingDoc!.model.measurements
                           .filter(isPlanMeasurement)
                           .some((m) => m.id === selected) ||
+                        editingDoc!.model.floorFinishes?.some(
+                          (f) => f.id === selected,
+                        ) ||
                         editingDoc!.model.slabs.some(
                           (s) =>
                             s.id === selected ||
@@ -1574,6 +1605,7 @@ function EditorApp() {
                       }
                       onSelect={(id) => {
                         useStore.getState().inspect({
+                          floorFinishDraft: null,
                           slabDraft: null,
                           slabEditing: false,
                           pendingOpening: null,
@@ -1653,6 +1685,15 @@ function EditorApp() {
                                 Medida {i + 1} · {measurementText(m)}
                               </option>
                             ))}
+                        </optgroup>
+                      )}
+                      {!!editingDoc!.model.floorFinishes?.length && (
+                        <optgroup label="Pisos">
+                          {editingDoc!.model.floorFinishes.map((f, i) => (
+                            <option key={f.id} value={f.id}>
+                              Piso {i + 1}
+                            </option>
+                          ))}
                         </optgroup>
                       )}
                       {!!editingDoc!.model.slabs.length && (
@@ -1742,6 +1783,15 @@ function EditorApp() {
                       (e) => e.id === selected,
                     ) ? (
                     <ImageElementProperties key={selected} doc={editingDoc!} />
+                  ) : floorFinishDraft ||
+                    editingDoc!.model.floorFinishes?.some(
+                      (f) => f.id === selected,
+                    ) ? (
+                    <FloorFinishProperties
+                      key={`${editingDoc!.viewFloorId}-${selected ?? "new"}-${floorFinishDraft?.id ?? ""}`}
+                      doc={editingDoc!}
+                      setTool={changeTool}
+                    />
                   ) : editingDoc!.model.slabs.some(
                       (s) =>
                         s.id === selected ||

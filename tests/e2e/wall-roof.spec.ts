@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "./auth";
 import { readFile } from "node:fs/promises";
+import { CURRENT_PROJECT_FORMAT } from "../../src/domain/project-format";
 import {
   createProject,
   makeWall,
@@ -559,5 +560,5 @@ test("T-051 alteração e exclusão do telhado atualizam/restauram sem perfis ó
   const text = await readFile((await file.path())!, "utf8");
   const exported = JSON.parse(text);
   expect(exported.model.walls[0].roofCompletion).toEqual(frozen);
-  expect(exported.schemaVersion).toBe(44);
+  expect(exported.schemaVersion).toBe(CURRENT_PROJECT_FORMAT);
 });

@@ -32,6 +32,7 @@ import {
   validatePriceSources,
 } from "../domain/price-references";
 import { validateSlab } from "../domain/slabs";
+import { validateFloorFinishes } from "../domain/floor-finishes";
 import {
   validateRoof,
   roofCoverSchema,
@@ -51,6 +52,7 @@ import { validateClampSettings } from "../domain/clamps";
 import { validateChannelReinforcement } from "../domain/channel-reinforcement";
 import { MAX_OPENINGS, openingBox } from "../domain/openings";
 import { validAppearance } from "../domain/opening-appearance";
+import { COBOGO_PATTERNS, COBOGO_SIZES } from "../domain/cobogo";
 import {
   MAX_CHANNEL_LEVELS,
   MAX_CHANNEL_SUPPRESSIONS,
@@ -465,6 +467,12 @@ const schema = z
                 id,
                 wallId: id,
                 kind: z.enum(["door", "window", "opening"]),
+                cobogo: z.enum(COBOGO_PATTERNS).optional(),
+                cobogoSize: z.enum(COBOGO_SIZES).optional(),
+                cobogoColor: z
+                  .string()
+                  .regex(/^#[0-9a-f]{6}$/i)
+                  .optional(),
                 material: openingMaterialSchema.optional(),
                 appearance: z
                   .object({
@@ -645,6 +653,23 @@ const schema = z
           )
           .max(10000)
           .default([]),
+        floorFinishes: z
+          .array(
+            z
+              .object({
+                id,
+                floorId: id,
+                contour: z.array(point).min(4),
+                screedThickness: positive,
+                finishThickness: positive,
+                pieceLength: positive,
+                pieceWidth: positive,
+                patternId: z.string(),
+                offset: integer,
+              })
+              .strict(),
+          )
+          .optional(),
         slabs: z
           .array(
             z
@@ -759,6 +784,52 @@ export function validateProject(
     throw new Error(
       `Formato incompatível. Use um projeto de versão ${MIN_SUPPORTED_PROJECT_FORMAT} a ${CURRENT_PROJECT_FORMAT}; demais formatos não são convertidos.`,
     );
+  if (value.schemaVersion < 45) {
+    const old = value as { model?: { openings?: unknown[] } };
+    if (
+      Array.isArray(old.model?.openings) &&
+      old.model.openings.some(
+        (o) => o && typeof o === "object" && "cobogo" in o,
+      )
+    )
+      throw new Error("Arquivo inválido: cobogó em formato anterior.");
+  }
+  if (value.schemaVersion < 46) {
+    const old = value as { model?: { openings?: unknown[] } };
+    if (
+      Array.isArray(old.model?.openings) &&
+      old.model.openings.some(
+        (o) =>
+          o &&
+          typeof o === "object" &&
+          ("cobogoSize" in o || "cobogoColor" in o),
+      )
+    )
+      throw new Error(
+        "Arquivo inválido: tamanho ou cor de cobogó em formato anterior.",
+      );
+  }
+  if (value.schemaVersion < 47) {
+    const old = value as { model?: { openings?: { cobogo?: unknown }[] } };
+    if (
+      Array.isArray(old.model?.openings) &&
+      old.model.openings.some(
+        (o) =>
+          o &&
+          [
+            "rectangular-weave",
+            "half-diagonal",
+            "square-corners",
+            "oblique-band",
+            "open-diagonal",
+            "floral-arcs",
+          ].includes(String(o.cobogo)),
+      )
+    )
+      throw new Error(
+        "Arquivo inválido: novo padrão de cobogó em formato anterior.",
+      );
+  }
   if (
     value &&
     typeof value === "object" &&
@@ -1392,6 +1463,43 @@ export function validateProject(
     value.schemaVersion === 43
   )
     value = { ...value, schemaVersion: 44 };
+  if (
+    value &&
+    typeof value === "object" &&
+    "schemaVersion" in value &&
+    value.schemaVersion === 44
+  )
+    value = { ...value, schemaVersion: 45 };
+  if (
+    value &&
+    typeof value === "object" &&
+    "schemaVersion" in value &&
+    value.schemaVersion === 45
+  )
+    value = { ...value, schemaVersion: 46 };
+  if (
+    value &&
+    typeof value === "object" &&
+    "schemaVersion" in value &&
+    value.schemaVersion === 46
+  )
+    value = { ...value, schemaVersion: 47 };
+  if (
+    value &&
+    typeof value === "object" &&
+    "schemaVersion" in value &&
+    typeof value.schemaVersion === "number" &&
+    value.schemaVersion < 48
+  ) {
+    const old = value as { model?: { floorFinishes?: unknown } };
+    if (
+      old.model?.floorFinishes !== undefined &&
+      (!Array.isArray(old.model.floorFinishes) ||
+        old.model.floorFinishes.length)
+    )
+      throw Error("Arquivo inválido: pisos em formato anterior.");
+    value = { ...value, schemaVersion: 48 };
+  }
   const parsed = schema.safeParse(value);
   if (!parsed.success)
     throw new Error("Arquivo inválido: estrutura ou conteúdo não suportados.");
@@ -1556,6 +1664,8 @@ export function validateProject(
     )
       throw new Error("Etiqueta com referência ou pavimento inválido.");
   }
+  validateFloorFinishes(doc);
+  for (const finish of doc.model.floorFinishes ?? []) take(finish.id);
   const slabFloors = new Set<string>();
   for (const roof of doc.model.roofs ?? []) {
     take(roof.id);
@@ -1702,6 +1812,7 @@ export function importedCopy(doc: Project): Project {
         b: { ...m.b },
       })),
       floors: doc.model.floors.map((floor) => ({ ...floor })),
+      floorFinishes: structuredClone(doc.model.floorFinishes ?? []),
       roofs: (doc.model.roofs ?? []).map((roof) => structuredClone(roof)),
       texts: doc.model.texts.map((t) => ({ ...t })),
       slabs: doc.model.slabs.map((slab) => ({

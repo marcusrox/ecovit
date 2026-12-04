@@ -29,6 +29,42 @@ import {
 } from "../domain/opening-appearance";
 import { openingSymbolStrokes } from "../domain/opening-symbol";
 import { OpeningMaterialProperties } from "./OpeningMaterial";
+import {
+  cobogoCellHoles,
+  cobogoOptions,
+  cobogoSizeOptions,
+  DEFAULT_COBOGO_COLOR,
+  type CobogoSize,
+  type CobogoPattern,
+} from "../domain/cobogo";
+
+function CobogoPreview({ pattern }: { pattern: CobogoPattern }) {
+  const motif = cobogoCellHoles(pattern);
+  const cutouts = Array.from({ length: 6 }, (_, i) =>
+    motif
+      .map(
+        (hole) =>
+          `M ${hole.map((p) => `${((i % 3) + p.x) * 50},${(Math.floor(i / 3) + p.y) * 50}`).join(" L ")} Z`,
+      )
+      .join(" "),
+  ).join(" ");
+  return (
+    <svg
+      className={styles.openingPreview}
+      viewBox="-2 -2 154 104"
+      role="img"
+      aria-label={`Prévia frontal do cobogó: ${cobogoOptions.find((p) => p.value === pattern)?.label}`}
+    >
+      <path
+        d={`M 0,0 H 150 V 100 H 0 Z ${cutouts}`}
+        fill="#d8c9b1"
+        fillRule="evenodd"
+        stroke="currentColor"
+        strokeWidth="0.6"
+      />
+    </svg>
+  );
+}
 
 function OpeningPreview({
   opening,
@@ -180,19 +216,21 @@ function OpeningForm({
   const s = useStore(),
     disabled = s.busy || s.readonly;
   const w = doc.model.walls.find((w) => w.id === o.wallId)!;
-  const changeAppearance = async (
-    appearance: OpeningAppearance,
-    control: HTMLButtonElement | HTMLSelectElement,
+  const changePresentation = async (
+    presentation: Partial<
+      Pick<Opening, "appearance" | "cobogo" | "cobogoSize" | "cobogoColor">
+    >,
+    control: HTMLButtonElement | HTMLSelectElement | HTMLInputElement,
   ) => {
     if (disabled) return;
-    if (pending) s.inspect({ pendingOpening: { ...o, appearance } });
+    if (pending) s.inspect({ pendingOpening: { ...o, ...presentation } });
     else {
       await s.commit({
         ...doc,
         model: {
           ...doc.model,
           openings: doc.model.openings.map((opening) =>
-            opening.id === o.id ? { ...opening, appearance } : opening,
+            opening.id === o.id ? { ...opening, ...presentation } : opening,
           ),
         },
       });
@@ -272,6 +310,83 @@ function OpeningForm({
       </div>
       <h2>{openingLabel[o.kind]}</h2>
 
+      {o.kind === "opening" && (
+        <section
+          className={styles.propertyGroup}
+          aria-label="Preenchimento do vão"
+        >
+          <h3>Preenchimento</h3>
+          <label className={styles.field}>
+            Padrão de cobogó
+            <select
+              aria-label="Padrão de cobogó"
+              value={o.cobogo ?? ""}
+              disabled={disabled}
+              onChange={(e) =>
+                void changePresentation(
+                  {
+                    cobogo: (e.target.value || undefined) as
+                      CobogoPattern | undefined,
+                  },
+                  e.currentTarget,
+                )
+              }
+            >
+              <option value="">Sem cobogó</option>
+              {cobogoOptions.map((p) => (
+                <option key={p.value} value={p.value}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {o.cobogo && <CobogoPreview pattern={o.cobogo} />}
+          {o.cobogo && (
+            <>
+              <label className={styles.field}>
+                Tamanho do cobogó (3D)
+                <select
+                  aria-label="Tamanho do cobogó (3D)"
+                  disabled={disabled}
+                  value={o.cobogoSize ?? "medium"}
+                  onChange={(e) =>
+                    void changePresentation(
+                      { cobogoSize: e.target.value as CobogoSize },
+                      e.currentTarget,
+                    )
+                  }
+                >
+                  {cobogoSizeOptions.map((size) => (
+                    <option key={size.value} value={size.value}>
+                      {size.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className={styles.field}>
+                Cor do cobogó (3D)
+                <input
+                  type="color"
+                  aria-label="Cor do cobogó (3D)"
+                  disabled={disabled}
+                  value={o.cobogoColor ?? DEFAULT_COBOGO_COLOR}
+                  onChange={(e) =>
+                    void changePresentation(
+                      { cobogoColor: e.target.value },
+                      e.currentTarget,
+                    )
+                  }
+                />
+              </label>
+            </>
+          )}
+          <p className={styles.note}>
+            Representação na Planta e no 3D. O padrão não define dimensões de
+            fabricação ou quantidade de peças.
+          </p>
+        </section>
+      )}
+
       {o.kind !== "opening" && (
         <section
           className={styles.propertyGroup}
@@ -285,10 +400,12 @@ function OpeningForm({
               disabled={disabled}
               value={o.appearance?.type ?? ""}
               onChange={(e) =>
-                void changeAppearance(
+                void changePresentation(
                   {
-                    type: e.target.value as OpeningAppearance["type"],
-                    orientation: 0,
+                    appearance: {
+                      type: e.target.value as OpeningAppearance["type"],
+                      orientation: 0,
+                    },
                   },
                   e.currentTarget,
                 )
@@ -312,8 +429,8 @@ function OpeningForm({
             disabled={disabled || !o.appearance}
             onClick={(e) =>
               o.appearance &&
-              void changeAppearance(
-                nextOrientation(o.appearance),
+              void changePresentation(
+                { appearance: nextOrientation(o.appearance) },
                 e.currentTarget,
               )
             }

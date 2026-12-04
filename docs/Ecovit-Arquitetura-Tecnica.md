@@ -1,6 +1,6 @@
 # Ecovit — Arquitetura Técnica
 
-Aplicação web com editor 2D e consulta 3D no navegador, API no mesmo domínio e PostgreSQL. O contrato de transporte usa envelope 35 e composição nominal-v13, conforme a [matriz de compatibilidade](arquitetura/Persistencia-e-Compatibilidade.md#formato-e-leitores-vigentes).
+Aplicação web com editor 2D e consulta 3D no navegador, API no mesmo domínio e PostgreSQL. O contrato de transporte e a composição nominal vigentes são definidos na [matriz de compatibilidade](arquitetura/Persistencia-e-Compatibilidade.md#formato-e-leitores-vigentes).
 
 ## Responsabilidades da documentação
 
@@ -21,7 +21,7 @@ A [T-050](tasks/T-050-Visualizacao-3D-da-Construcao.md) implementa a consulta 3D
 |---|---|
 | [Modelo e geometria](arquitetura/Modelo-e-Geometria.md) | Unidades, precisão, identidades, terreno global e referências compartilhadas |
 | [Visualização 3D](arquitetura/Visualizacao-3D.md) | Consulta T-050: Three.js/React Three Fiber, projeção da intenção, materiais, recursos e falhas |
-| [Elementos construtivos](arquitetura/Elementos-Construtivos.md) | Pavimentos, paredes, vãos, lajes e operações sobre seus dependentes |
+| [Elementos construtivos](arquitetura/Elementos-Construtivos.md) | Pavimentos, paredes, vãos, lajes, pisos e operações sobre seus dependentes |
 | [Editor e interação](arquitetura/Editor-e-Interacao.md) | Planta/Fiada, câmera, seleção, gestos, camadas e comparação de pavimentos |
 | [Estado, histórico e operações](arquitetura/Estado-Historico-e-Operacoes.md) | Intenção/resultado/sessão, atomicidade, histórico e critério único de recálculo |
 | [Motor e diagnósticos](arquitetura/Motor-e-Diagnosticos.md) | Pipeline nominal-v10, pavimentos, ajustes, encontros, alturas e diagnósticos |

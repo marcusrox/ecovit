@@ -240,7 +240,7 @@ Fontes: PostgreSQL 18 — [JSON](https://www.postgresql.org/docs/18/datatype-jso
 
 ## Formato e leitores vigentes
 
-Arquivo JSON UTF-8 com extensão .ecovit e format="ecovit". Gravação usa schemaVersion=44; leitura aceita somente envelopes 9–44. O envelope não versiona as regras construtivas: a composição vigente é nominal-v15. Versões 1–8 e desconhecidas são recusadas antes de substituir o trabalho aberto; arquivos incompatíveis não substituem o trabalho aberto; registros IndexedDB anteriores não são consultados nem apagados.
+Arquivo JSON UTF-8 com extensão .ecovit e format="ecovit". Gravação usa schemaVersion=48; leitura aceita somente envelopes 9–48. O envelope não versiona as regras construtivas: a composição vigente é nominal-v15. Versões 1–8 e desconhecidas são recusadas antes de substituir o trabalho aberto; arquivos incompatíveis não substituem o trabalho aberto; registros IndexedDB anteriores não são consultados nem apagados.
 
 | Envelope lido | Normalização em memória para 30 |
 |---|---|
@@ -562,3 +562,23 @@ Ocorrências persistem categoria, código seguro, resultado, horário e identifi
 Auditoria vincula responsável e alvo por FKs à conta com ON DELETE CASCADE. Ações de painel guardam operationId único por responsável, hash do conteúdo, ação, motivo limitado a 300 caracteres e resultado. Sucesso e registro são atômicos; repetição com outro conteúdo é recusada, e com o mesmo conteúdo devolve o resultado confirmado. Recusas de ações com responsável autorizado e alvo existente são registradas sem alteração; falhas que revertem a transação não deixam registro falso de sucesso. Reconhecimento do permanente e recuperação têm origem servidor, sem inventar responsável autenticado. O painel não edita nem apaga auditoria.
 
 Limpeza remove atividade anterior ao dia atual menos 29, ocorrências com 30 dias completos e auditorias com 180 dias completos. Consultas aplicam o mesmo limite antes da limpeza física. Última atividade dura enquanto existir a conta. Eliminação da conta remove sua atividade e a auditoria inteira em que apareça como responsável ou alvo, inclusive a participação de terceiros no registro, em até 24 h conforme a rotina vigente; não manter pseudônimo substituto. Backups continuam sob administração externa ao fluxo de exclusão ativa. O aviso na área de conta informa finalidade e retenções.
+
+
+## Cobogós — formato 45
+
+O formato 45 acrescenta model.openings[].cobogo opcional, com os seis valores definidos em Elementos construtivos e somente para kind=opening. Leitor compartilhado cliente/API recusa valor desconhecido, nulo, portas/janelas e presença do campo em envelopes 9–44. Normalizar dados anteriores sem preenchimento em memória, sem modificar a origem. Arquivo, reabertura, histórico e cópias preservam a escolha; leitores até 44 recusam envelope 45. Sem alteração de composição nominal, esquema SQL ou versão de representação remota.
+
+
+## Tamanho e cor dos cobogós — formato 46
+
+O formato 46 acrescenta cobogoSize e cobogoColor opcionais em model.openings, conforme Elementos construtivos. Recusar valores inválidos, portas/janelas e presença desses campos em envelopes 9–45. Normalizar anteriores sem adicionar escolhas; ausência conserva o tamanho médio e a cor anteriores. Histórico, cópias e transporte preservam os campos, inclusive quando o padrão é removido. Não persistir geometria ou cor derivada, nem modificar composição, SQL ou versão remota.
+
+
+## Padrões adicionais de cobogó — formato 47
+
+O formato 47 amplia o enum cobogo com rectangular-weave, half-diagonal, square-corners, oblique-band, open-diagonal e floral-arcs. Recusar esses valores em envelopes 9–46; normalizar os anteriores preservando os seis padrões originais, tamanho e cor, sem inferir novo padrão. Novas escolhas continuam exclusivas de vão, com os mesmos contratos de histórico, cópias e transporte. Sem mudança de composição nominal, SQL ou representação remota.
+
+
+## Pisos — formato 48
+
+O formato 48 acrescenta model.floorFinishes opcional; ausência equivale a coleção vazia. Estrutura em Elementos construtivos. Recusar coleção não vazia ou valor malformado em envelopes 9–47; coleção vazia anterior pode ser normalizada sem inventar piso. Leitor compartilhado cliente/API valida identidade global, proprietário, anel ortogonal, medidas, cotas derivadas, padrão conhecido, sobreposição e contenção na área sólida da laje antes de substituir o aberto. Esquema estrito recusa campos extras. Sem migração SQL, nova representação remota ou mudança de nominal-v15. Histórico, reabertura, arquivos e cópias preservam pisos, sem transportar texturas derivadas.

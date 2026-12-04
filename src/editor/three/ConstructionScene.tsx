@@ -41,6 +41,7 @@ import { Icon } from "../../ui/Icon";
 import ui from "../../ui/App.module.css";
 import { terrainTexture, TERRAIN_TILE_WORLD } from "../terrain-textures";
 import { roofTexture } from "./roof-textures";
+import { floorFinishTexture } from "../floor-finish-textures";
 
 type Action =
   | "fit"
@@ -63,6 +64,7 @@ const colors: Record<string, string> = {
   neutral: "#c1c3bb",
   hardware: "#64736e",
   concrete: "#babbb2",
+  cobogo: "#d8c9b1",
   "roof-ceramic": "#bb7752",
   "roof-sandwich": "#ba8264",
   "roof-metal": "#b8c6ce",
@@ -162,6 +164,16 @@ export function constructionGeometry(
           ),
       ),
     );
+    for (const ring of part.holes) {
+      const hole = new Path(
+        ring.map(
+          (p) =>
+            new Vector2((p.x - origin[oi]) / 10000, (p.y - origin[2]) / 10000),
+        ),
+      );
+      hole.closePath();
+      shape.holes.push(hole);
+    }
     const g = new ExtrudeGeometry(shape, {
       depth: prism.thickness / 10000,
       bevelEnabled: false,
@@ -264,6 +276,17 @@ export function constructionGeometry(
     : new ShapeGeometry(shape);
   g.rotateX(Math.PI / 2);
   g.translate(0, (part.points[0].z - origin[2]) / 10000, 0);
+  if (part.finishTile) {
+    const tile = part.finishTile,
+      pos = g.attributes.position,
+      uv = g.attributes.uv;
+    for (let i = 0; i < pos.count; i++)
+      uv.setXY(
+        i,
+        (pos.getX(i) * 10000 + origin[0] - tile.origin.x) / (tile.length * 2),
+        -(pos.getZ(i) * 10000 + origin[1] - tile.origin.y) / (tile.width * 2),
+      );
+  }
   if (part.category === "terrain" && part.textureOrigin) {
     const pos = g.attributes.position,
       uv = g.attributes.uv;
@@ -285,6 +308,7 @@ function Part({
   brick,
   terrain,
   roofMaps,
+  finishMaps,
 }: {
   part: ViewPart;
   origin: Origin;
@@ -292,6 +316,7 @@ function Part({
   brick: CanvasTexture;
   terrain: CanvasTexture | null;
   roofMaps: Record<string, CanvasTexture | null>;
+  finishMaps: Record<string, CanvasTexture>;
 }) {
   const g = useMemo(
     () => constructionGeometry(part, origin, base),
@@ -358,11 +383,17 @@ function Part({
       ) : (
         <meshStandardMaterial
           color={
-            part.material === "brick"
+            part.material === "brick" || part.material === "floor-finish"
               ? "#ffffff"
-              : (colors[part.material] ?? "#b9b9af")
+              : (part.color ?? colors[part.material] ?? "#b9b9af")
           }
-          map={part.material === "brick" ? brick : null}
+          map={
+            part.material === "brick"
+              ? brick
+              : part.kind === "surface" && part.finishTile
+                ? finishMaps[part.finishTile.patternId]
+                : null
+          }
           side={DoubleSide}
           roughness={
             part.material.includes("metal") || part.material === "aluminium"
@@ -695,6 +726,29 @@ export default function ConstructionScene({
     [roofMaps],
   );
   const commands = useRef<((a: Action) => void) | null>(null);
+  const finishKeys = [
+    ...new Set((doc.model.floorFinishes ?? []).map((f) => f.patternId)),
+  ]
+    .sort()
+    .join("|");
+  const finishMaps = useMemo(
+    () =>
+      Object.fromEntries(
+        finishKeys
+          ? finishKeys.split("|").map((id) => {
+              const texture = new CanvasTexture(floorFinishTexture(id));
+              texture.wrapS = texture.wrapT = RepeatWrapping;
+              texture.colorSpace = SRGBColorSpace;
+              return [id, texture];
+            })
+          : [],
+      ),
+    [finishKeys],
+  );
+  useEffect(
+    () => () => Object.values(finishMaps).forEach((t) => t.dispose()),
+    [finishMaps],
+  );
   const [failed, setFailed] = useState(false),
     [ready, setReady] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -739,7 +793,7 @@ export default function ConstructionScene({
             <ContextMonitor lost={() => setFailed(true)} />
             <TextureFiltering
               brick={brick}
-              roofs={roofMaps}
+              roofs={{ ...roofMaps, ...finishMaps }}
               terrain={terrain}
             />
             <color attach="background" args={["#edf1ec"]} />
@@ -762,6 +816,7 @@ export default function ConstructionScene({
                 brick={brick}
                 terrain={terrain}
                 roofMaps={roofMaps}
+                finishMaps={finishMaps}
               />
             ))}
           </Canvas>

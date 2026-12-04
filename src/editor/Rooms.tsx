@@ -416,6 +416,30 @@ export function useRoomCanvas(
       window.removeEventListener("keyup", key);
     };
   });
+  const labelAt = (p: Point) =>
+    [...doc.model.roomLabels].reverse().find((l) => {
+      const box = layout(l);
+      return (
+        Math.abs(p.x - l.position.x) * camera.scale <= box.width / 2 &&
+        Math.abs(p.y - l.position.y) * camera.scale <= box.height / 2
+      );
+    });
+  const downLabel = (p: Point) => {
+    if (
+      mode !== "plan" ||
+      busy ||
+      imageDraft ||
+      navigating ||
+      draft.current ||
+      !["select", "room", "room-boundary"].includes(tool)
+    )
+      return false;
+    const hit = labelAt(p);
+    if (!hit) return false;
+    useStore.getState().choose(hit.id);
+    if (!readonly) drag.current = { kind: "label", original: hit, start: p };
+    return true;
+  };
   const down = (p: Point, alt: boolean) => {
     if (!enabled || navigating) return false;
     if (draft.current) {
@@ -435,18 +459,7 @@ export function useRoomCanvas(
           setLinePreview(active);
           return true;
         }
-    const hit = [...doc.model.roomLabels].reverse().find((l) => {
-      const box = layout(l);
-      return (
-        Math.abs(p.x - l.position.x) * camera.scale <= box.width / 2 &&
-        Math.abs(p.y - l.position.y) * camera.scale <= box.height / 2
-      );
-    });
-    if (hit) {
-      useStore.getState().choose(hit.id);
-      drag.current = { kind: "label", original: hit, start: p };
-      return true;
-    }
+    if (downLabel(p)) return true;
     const line = doc.model.roomBoundaries.find(
       (l) =>
         (tool !== "room-boundary" || l.id === select) &&
@@ -554,13 +567,7 @@ export function useRoomCanvas(
     doubleClick: (p: Point) => {
       if (!enabled || navigating || !["select", "room"].includes(tool))
         return false;
-      const label = [...doc.model.roomLabels].reverse().find((l) => {
-        const box = layout(l);
-        return (
-          Math.abs(p.x - l.position.x) * camera.scale <= box.width / 2 &&
-          Math.abs(p.y - l.position.y) * camera.scale <= box.height / 2
-        );
-      });
+      const label = labelAt(p);
       if (!label) return false;
       cancel();
       useStore.getState().choose(label.id);
@@ -568,6 +575,7 @@ export function useRoomCanvas(
       return true;
     },
     down,
+    downLabel,
     move,
     up,
     cancel,

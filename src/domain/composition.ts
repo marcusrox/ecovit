@@ -801,6 +801,9 @@ export function floorView(
       texts: (doc.model.texts ?? []).filter((t) => t.floorId === floorId),
       openings: doc.model.openings.filter((o) => wallIds.has(o.wallId)),
       slabs: doc.model.slabs.filter((s) => s.floorId === floorId),
+      floorFinishes: (doc.model.floorFinishes ?? []).filter(
+        (s) => s.floorId === floorId,
+      ),
       roofs: (doc.model.roofs ?? []).filter((s) => s.floorId === floorId),
       measurements: doc.model.measurements.filter((m) => m.floorId === floorId),
       roomLabels: doc.model.roomLabels.filter((m) => m.floorId === floorId),

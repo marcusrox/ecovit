@@ -18,7 +18,7 @@ export function drawPlanOpening(
     | "setLineDash"
     | "getLineDash"
   >,
-  opening: Pick<Opening, "kind" | "appearance">,
+  opening: Pick<Opening, "kind" | "appearance" | "cobogo">,
   horizontal: boolean,
   x: number,
   y: number,
@@ -54,7 +54,7 @@ export function drawOpeningSymbol(
     CanvasRenderingContext2D,
     "beginPath" | "moveTo" | "lineTo" | "stroke" | "setLineDash" | "getLineDash"
   >,
-  opening: Pick<Opening, "kind" | "appearance">,
+  opening: Pick<Opening, "kind" | "appearance" | "cobogo">,
   horizontal: boolean,
   x: number,
   y: number,
@@ -70,7 +70,13 @@ export function drawOpeningSymbol(
     width,
     height,
   )) {
-    ctx.setLineDash(stroke.dashed ? [5, 4] : dash);
+    ctx.setLineDash(
+      stroke.dashed
+        ? [5, 4]
+        : opening.kind === "opening" && opening.cobogo
+          ? []
+          : dash,
+    );
     ctx.beginPath();
     stroke.points.forEach((p, i) =>
       i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y),

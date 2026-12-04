@@ -74,6 +74,7 @@ import { useReferenceImageCanvas } from "./ReferenceImage";
 import { useRoomCanvas } from "./Rooms";
 import { selectionHandles } from "./selection-handles";
 import { useSlabCanvas } from "./Slabs";
+import { useFloorFinishCanvas } from "./FloorFinishes";
 import { useTerrainCanvas } from "./Terrain";
 import { useTerrainCompass } from "./TerrainCompass";
 import { useTextCanvas } from "./Text";
@@ -231,6 +232,7 @@ export function Canvas({
     project.project.id,
   ]);
   const slabs = useSlabCanvas(doc, tool, setTool, camera);
+  const finishes = useFloorFinishCanvas(doc, tool, setTool, camera);
   const measurements = useMeasurementCanvas(
     doc,
     tool,
@@ -738,6 +740,11 @@ export function Canvas({
         ref={host}
         className={styles.canvas}
         data-testid="drawing"
+        data-floor-finish-preview={
+          finishes.drawingPreview
+            ? JSON.stringify(finishes.drawingPreview)
+            : undefined
+        }
         onDoubleClick={(e) => {
           if (e.button !== 0 || (e.target as HTMLElement).closest("button"))
             return;
@@ -882,6 +889,13 @@ export function Canvas({
             return;
           }
           if (tool === "text") return;
+          if (
+            tool === "select" &&
+            !useStore.getState().floorFinishDraft &&
+            rooms.downLabel(p)
+          )
+            return;
+          if (finishes.down(p)) return;
           if (readonly) return;
           if (rooms.down(p, e.altKey)) return;
           if (tool === "room" || tool === "room-boundary") return;
@@ -927,6 +941,7 @@ export function Canvas({
             tool !== "wall" &&
             tool !== "select" &&
             tool !== "slab" &&
+            tool !== "floor-finish" &&
             tool !== "measure"
           ) {
             const hits = hitWalls(walls, p, module, 3 / camera.scale);
@@ -1043,6 +1058,7 @@ export function Canvas({
           measurements.cancel();
           cancel();
           slabs.cancel();
+          finishes.cancel();
         }}
         onMouseMove={(e) => {
           if (
@@ -1078,7 +1094,8 @@ export function Canvas({
             return;
           if (
             gesture.current?.type !== "pan" &&
-            slabs.move(world(pointer(e.clientX, e.clientY)))
+            (finishes.move(world(pointer(e.clientX, e.clientY))) ||
+              slabs.move(world(pointer(e.clientX, e.clientY))))
           )
             return;
           if (gesture.current?.type !== "pan") {
@@ -1135,7 +1152,8 @@ export function Canvas({
           if (
             e.button === 0 &&
             gesture.current?.type !== "pan" &&
-            slabs.up(world(pointer(e.clientX, e.clientY)))
+            (finishes.up(world(pointer(e.clientX, e.clientY))) ||
+              slabs.up(world(pointer(e.clientX, e.clientY))))
           ) {
             cancel();
             return;
@@ -1301,6 +1319,7 @@ export function Canvas({
             if (
               !busy &&
               !gesture.current &&
+              !finishes.isDragging() &&
               !texts.isDragging() &&
               !rooms.isDragging() &&
               !measurements.isDragging() &&
@@ -1324,6 +1343,7 @@ export function Canvas({
             />
           )}
           {slabs.before}
+          {finishes.layer}
           {object.layer}
           <Layer listening={false}>
             {mode === "plan" &&
@@ -1682,8 +1702,10 @@ export function Canvas({
         {measurements.menu}
       </div>
       {slabs.controls}
+      {finishes.controls}
       {!walls.length &&
         !doc.model.slabs.length &&
+        !doc.model.floorFinishes?.length &&
         !doc.model.measurements.some(isPlanMeasurement) &&
         !doc.model.roomBoundaries.length &&
         !doc.model.roomLabels.length &&
@@ -1695,6 +1717,7 @@ export function Canvas({
         !imageDraft &&
         referenceEmpty &&
         tool !== "slab" &&
+        tool !== "floor-finish" &&
         tool !== "measure" &&
         tool !== "object" &&
         tool !== "terrain" &&

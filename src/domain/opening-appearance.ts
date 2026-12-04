@@ -1,4 +1,5 @@
 import type { Opening, OpeningAppearance } from "./project";
+import { COBOGO_PATTERNS, COBOGO_SIZES } from "./cobogo";
 
 export const appearanceOptions = (kind: Opening["kind"]) =>
   kind === "opening"
@@ -47,14 +48,25 @@ export function defaultAppearance(
     : { type: kind === "door" ? "swing" : "sliding", orientation: 0 };
 }
 
-export function validAppearance(o: Pick<Opening, "kind" | "appearance">) {
+export function validAppearance(
+  o: Pick<
+    Opening,
+    "kind" | "appearance" | "cobogo" | "cobogoSize" | "cobogoColor"
+  >,
+) {
   const a = o.appearance;
   return (
-    !a ||
-    (appearanceOptions(o.kind).some((option) => option.type === a.type) &&
-      Number.isInteger(a.orientation) &&
-      a.orientation >= 0 &&
-      a.orientation < orientationCount(a.type))
+    (o.cobogoSize === undefined ||
+      (o.kind === "opening" && COBOGO_SIZES.includes(o.cobogoSize))) &&
+    (o.cobogoColor === undefined ||
+      (o.kind === "opening" && /^#[0-9a-f]{6}$/i.test(o.cobogoColor))) &&
+    (o.cobogo === undefined ||
+      (o.kind === "opening" && COBOGO_PATTERNS.includes(o.cobogo))) &&
+    (!a ||
+      (appearanceOptions(o.kind).some((option) => option.type === a.type) &&
+        Number.isInteger(a.orientation) &&
+        a.orientation >= 0 &&
+        a.orientation < orientationCount(a.type)))
   );
 }
 
@@ -105,6 +117,9 @@ export function constructionOpenings(openings: Opening[]) {
   return openings.map((opening) => {
     const result = { ...opening };
     delete result.appearance;
+    delete result.cobogo;
+    delete result.cobogoSize;
+    delete result.cobogoColor;
     delete result.material;
     return result;
   });

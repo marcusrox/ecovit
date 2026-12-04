@@ -28,6 +28,7 @@ import { loadProject, saveProject, checkRevision } from "../persistence/remote";
 import { validateProject } from "../persistence/files";
 import { forgetProject, pendingErrorKind } from "../persistence/remote";
 import { mergeFloorView } from "../domain/floors";
+import { validateFloorFinishes } from "../domain/floor-finishes";
 import { useMemo } from "react";
 import type { TextDraft } from "../domain/text";
 import { reconcileOpenings } from "../domain/openings";
@@ -59,6 +60,7 @@ const changedInputs = (previous: Project, next: Project) =>
         },
       ),
       texts: undefined,
+      floorFinishes: undefined,
       openings: constructionOpenings(previous.model.openings),
       terrain: undefined,
       roofs: undefined,
@@ -98,6 +100,7 @@ const changedInputs = (previous: Project, next: Project) =>
         },
       ),
       texts: undefined,
+      floorFinishes: undefined,
       openings: constructionOpenings(next.model.openings),
       terrain: undefined,
       roofs: undefined,
@@ -123,6 +126,19 @@ const changedInputs = (previous: Project, next: Project) =>
     next.project.groutSettings,
   ]);
 type Inspection = {
+  floorFinishDraft: {
+    id?: string;
+    contour: Point[];
+    closed: boolean;
+    values?: {
+      screedThickness: string;
+      finishThickness: string;
+      pieceLength: string;
+      pieceWidth: string;
+      offset: string;
+      patternId: string;
+    };
+  } | null;
   textDraft: TextDraft | null;
   terrainDraft: { points: Point[] } | null;
   terrainEditing: boolean;
@@ -173,6 +189,7 @@ const inspection: Inspection = {
   imageDraft: null,
   imageRequest: null,
   imageOpacity: null,
+  floorFinishDraft: null,
   slabDraft: null,
   slabEditing: false,
   mode: "plan",
@@ -383,6 +400,7 @@ export const useStore = create<State>((set, get) => {
       terrainDraft: null,
       terrainEditing: false,
       objectDraft: null,
+      floorFinishDraft: null,
       slabDraft: null,
       slabEditing: false,
       imageDraft: null,
@@ -567,6 +585,7 @@ export const useStore = create<State>((set, get) => {
                 terrainDraft: null,
                 terrainEditing: false,
                 objectDraft: null,
+                floorFinishDraft: null,
                 slabDraft: null,
                 slabEditing: false,
                 imageDraft: null,
@@ -650,6 +669,7 @@ export const useStore = create<State>((set, get) => {
               textDraft: null,
               terrainDraft: null,
               terrainEditing: false,
+              floorFinishDraft: null,
               slabDraft: null,
               slabEditing: false,
               imageDraft: null,
@@ -741,6 +761,23 @@ export const useStore = create<State>((set, get) => {
         if (s.imageDraft && command !== "image" && command !== "floor")
           throw new Error("Conclua ou cancele o ajuste da imagem.");
         candidate = mergeFloorView(s.doc, candidate);
+        validateFloorFinishes(candidate);
+        if (
+          (candidate.model.floorFinishes ?? [])
+            .concat(s.doc.model.floorFinishes ?? [])
+            .some(
+              (f) =>
+                f.floorId !== s.activeFloorId &&
+                command !== "floor" &&
+                JSON.stringify(
+                  candidate.model.floorFinishes?.find((x) => x.id === f.id),
+                ) !==
+                  JSON.stringify(
+                    s.doc!.model.floorFinishes?.find((x) => x.id === f.id),
+                  ),
+            )
+        )
+          throw Error("Edite pisos somente no pavimento ativo.");
         candidate = reconcileWallRoofs(s.doc, candidate, command === "floor");
         if (
           command === "roof" &&
@@ -1006,6 +1043,7 @@ export const useStore = create<State>((set, get) => {
             ? {
                 select: null,
                 course: s.coursesByFloor[active!] ?? 1,
+                floorFinishDraft: null,
                 slabDraft: null,
                 slabEditing: false,
               }
@@ -1061,8 +1099,12 @@ export const useStore = create<State>((set, get) => {
         set({ imageDraft: null });
         return;
       }
+      if (s.floorFinishDraft) {
+        set({ floorFinishDraft: null });
+        return;
+      }
       if (s.slabDraft || s.slabEditing) {
-        set({ slabDraft: null, slabEditing: false });
+        set({ floorFinishDraft: null, slabDraft: null, slabEditing: false });
         return;
       }
       const next = travel(s.history, s.doc, redo);
@@ -1221,6 +1263,7 @@ export const useStore = create<State>((set, get) => {
         imageDraft: null,
         imageRequest: null,
         imageOpacity: null,
+        floorFinishDraft: null,
         slabDraft: null,
         slabEditing: false,
         pendingOpening: null,

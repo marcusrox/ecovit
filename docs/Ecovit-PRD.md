@@ -134,6 +134,8 @@ As propriedades serão apresentadas de forma compacta e contextual ao selecionar
 
 #### Tipos e orientação das esquadrias
 
+Somente elementos do tipo vão admitem preenchimento opcional de cobogó, com doze padrões: quadrado, circular, losango, cruz, hexagonal, flor, trama retangular, meia diagonal, cantos quadrados, faixa oblíqua, diagonal vazada e arcos florais. Tamanho pequeno (50%), médio (100%, padrão existente) ou grande (150%) e cor livre afetam exclusivamente o 3D, sem modificar a Planta. A escolha pode ser alterada ou removida nas propriedades, é preservada no projeto e aparece na Planta e no 3D, com perfurações geométricas atravessando o preenchimento no 3D. Portas e janelas não admitem essa definição. O preenchimento é representação arquitetônica; não altera o vão bruto, a composição nominal nem acrescenta quantitativos de peças de cobogó.
+
 Escopo aprovado para implementação: portas de giro de uma ou duas folhas iguais, de correr de uma folha, duas folhas (uma fixa e uma móvel), abertura central de duas folhas móveis ou quatro folhas (duas fixas nas extremidades e duas móveis com abertura central), e portão basculante de garagem; janelas de giro de uma ou duas folhas iguais, de correr com duas folhas (uma fixa e uma móvel) e basculantes. Novas portas começam em giro de uma folha; novas janelas em correr de duas folhas. Vão livre mantém seu comportamento. O seletor Tipo da esquadria reúne tipo e quantidade de folhas; não cria ferramentas adicionais.
 
 Um único botão **Alternar orientação** percorre ciclicamente todas as posições de cada tipo. Giro simples: dobradiça no início/fim do vão e abertura para cada face (quatro posições); correr simples, porta de correr de duas folhas e janela de correr: deslocamento nos dois sentidos e folhas em cada face (quatro); giro duplo, portas de abertura central e de correr de quatro folhas e basculantes: duas faces (duas). Início/fim são a menor/maior coordenada do eixo da parede, independentes do sentido em que ela foi desenhada. Para parede vertical, a representação horizontal é rotacionada 90° no sentido horário. O painel identifica a posição atual; o botão e a troca de tipo aplicam imediatamente, com salvamento e desfazer/refazer. Trocar tipo reinicia a orientação na primeira posição, sem aplicar campos dimensionais ainda em edição.
@@ -478,6 +480,14 @@ Preservar altura retangular original, vãos e extensão em planta. Telhado compa
 Fiadas, vista construtiva, 3D e PDFs mostram o mesmo formato. Quantitativos distinguem as peças recortadas, com compra por peça nominal de origem sem reaproveitamento presumido de sobras. Assentamento usa a área líquida comum A e impermeabilizante/rejunte usam 2A, preservando parâmetros existentes. Não inferir adaptação estrutural de canaletas, ferragens ou encontros incompatíveis, nem usar a consulta 3D para editar a intenção. Este recorte é a exceção explícita de recortes longitudinais ao catálogo nominal de RF-01; procedimentos de fabricação e cortes genéricos continuam fora do escopo.
 
 **Aceite:** critérios e estado técnico/manual separados na T-051; geometria e exemplos no Caderno, composição em Motor e diagnósticos e transporte em Persistência e compatibilidade. A autorização de implementação não confirma aceite manual.
+
+### RF-28 — Pisos com contrapiso e acabamento
+
+Criar vários pisos independentes por pavimento, desenhados por contornos ortogonais como as lajes e com linha fina na Planta. Seus interiores não podem se sobrepor; bordas compartilhadas são permitidas. Com laje existente, conter na sua área sólida, preservando as aberturas. Alteração incompatível não recorta nem apaga pisos automaticamente.
+
+Cada Piso possui contrapiso de concreto (3 cm inicialmente), acabamento acima dele (2 cm inicialmente, incluindo o rejunte), comprimento e largura de peça editáveis, inicialmente 40 × 40 cm, padrão nativo e deslocamento em cm (zero inicialmente). Valor positivo sobe e negativo desce ambas as camadas. A base acompanha o topo da laje ou, sem laje, a cota do pavimento, mantendo o deslocamento. Não criar piso automaticamente ao criar laje.
+
+Oferecer 30 adaptações visuais locais pesquisadas pelo Codex, com nomes, prévia e padrão detalhado na Planta e no 3D. Fontes e limites em [Catálogo de pisos](catalogos/Pisos.md). Dimensões declaradas orientam a escala das peças; não é paginação executiva. Criar, editar, mover, ajustar arestas, redesenhar e excluir pelo editor existente, com histórico, salvamento e transporte. Não alterar alvenaria, quantitativos ou orçamento nem acrescentar caimentos ou cálculo estrutural. Entrega e aceite em [T-052](tasks/T-052-Pisos-com-Contrapiso-e-Catalogo-de-Acabamentos.md).
 
 ### RF-19 — Conta e acesso por código de e-mail
 

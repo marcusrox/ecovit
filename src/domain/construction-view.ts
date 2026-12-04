@@ -4,8 +4,10 @@ import { validateSlab } from "./slabs";
 import { validateTerrain } from "./terrain";
 import { orientationCount } from "./opening-appearance";
 import { wallEffectiveProfile, profileArea } from "./wall-roof";
+import { cobogoHoles, DEFAULT_COBOGO_COLOR } from "./cobogo";
+import { finishLevels, validateFloorFinishes } from "./floor-finishes";
 
-export type ViewCategory = "walls" | "openings" | "slabs" | "roofs" | "terrain";
+export type ViewCategory = "walls" | "openings" | "slabs" | "roofs" | "terrain" | "floorFinishes";
 export type ViewBox = {
   kind: "box";
   min: [number, number, number];
@@ -15,6 +17,7 @@ export type ViewBox = {
   horizontal?: boolean;
 };
 export type ViewSurface = {
+  finishTile?: { patternId: string; length: number; width: number; origin: Point };
   kind: "surface";
   points: { x: number; y: number; z: number }[];
   holes: Point[][];
@@ -41,6 +44,7 @@ export type ViewPart = (ViewBox | ViewSurface) & {
   floorId?: string;
   category: ViewCategory;
   material: string;
+  color?: string;
 };
 export type ViewVisibility = {
   hiddenFloors: string[];
@@ -221,7 +225,43 @@ export function constructionView(doc: Project) {
         }
       }
       for (const o of openings) {
-        if (o.kind === "opening") continue;
+        if (o.kind === "opening") {
+          if (o.cobogo) {
+            const start = (horizontal ? b.x : b.y) + o.offset;
+            const bottom = floor.level + o.base;
+            const point = (u: number, z: number) => ({
+              x: horizontal ? start + u : b.x,
+              y: horizontal ? b.y : start + u,
+              z: bottom + z,
+            });
+            parts.push({
+              id: `${o.id}:cobogo`,
+              floorId: wall.floorId,
+              category: "openings",
+              material: "cobogo",
+              color: o.cobogoColor ?? DEFAULT_COBOGO_COLOR,
+              kind: "surface",
+              points: [
+                point(0, 0),
+                point(o.width, 0),
+                point(o.width, o.height),
+                point(0, o.height),
+              ],
+              holes: cobogoHoles(o.cobogo, o.width, o.height, o.cobogoSize).map(
+                (ring) =>
+                  ring.map((p) => ({ x: start + p.x, y: bottom + p.y })),
+              ),
+              depth: 0,
+              wallPrism: {
+                axis: horizontal ? "x" : "y",
+                thickness: doc.project.base.width,
+                start,
+                floor: floor.level,
+              },
+            });
+          }
+          continue;
+        }
         // These dimensions are illustrative frame details, never construction specifications.
         const rim = Math.min(500, o.width / 12, o.height / 12),
           depth = Math.min(400, doc.project.base.width / 3);
@@ -339,6 +379,20 @@ export function constructionView(doc: Project) {
       issues.push(`Laje ${i + 1}: geometria incompatível; laje omitida.`);
     }
   }
+  try {
+    validateFloorFinishes(doc);
+    for (const finish of doc.model.floorFinishes ?? []) {
+      const floor = floors.get(finish.floorId)!;
+      const levels = finishLevels(finish, floor.level);
+      for (const layer of ["screed", "finish"] as const) parts.push({
+        kind: "surface", id: `${finish.id}:${layer}`, floorId: finish.floorId, category: "floorFinishes",
+        material: layer === "screed" ? "concrete" : "floor-finish",
+        points: finish.contour.map((p) => ({ ...p, z: layer === "screed" ? levels.screedTop : levels.top })),
+        holes: [], depth: layer === "screed" ? finish.screedThickness : finish.finishThickness,
+        ...(layer === "finish" ? { finishTile: { patternId: finish.patternId, length: finish.pieceLength, width: finish.pieceWidth, origin: finish.contour[0] } } : {}),
+      });
+    }
+  } catch { issues.push("Pisos: geometria incompatível; camadas omitidas."); }
   for (const roof of doc.model.roofs ?? []) {
     try {
       const floor = floors.get(roof.floorId);

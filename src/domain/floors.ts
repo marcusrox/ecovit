@@ -6,6 +6,7 @@ import {
 } from "./project";
 import { componentId, signature } from "./composition";
 import { validateSlab } from "./slabs";
+import { validateFloorFinishes } from "./floor-finishes";
 import { validateRoof } from "./roofs";
 import { validateClampSettings } from "./clamps";
 import { validateChannelReinforcement } from "./channel-reinforcement";
@@ -80,6 +81,13 @@ export function editFloor(
     name: (change.name ?? previous.name).trim(),
   };
   validateFloor(doc, next);
+  validateFloorFinishes({
+    ...doc,
+    model: {
+      ...doc.model,
+      floors: doc.model.floors.map((f) => (f.id === floorId ? next : f)),
+    },
+  });
   const delta = next.level - previous.level;
   for (const roof of (doc.model.roofs ?? []).filter(
     (r) => r.floorId === floorId,
@@ -133,6 +141,9 @@ export function removeFloor(doc: Project, floorId: string): Project {
       texts: doc.model.texts.filter((t) => t.floorId !== floorId),
       openings: doc.model.openings.filter((o) => ids.has(o.wallId)),
       slabs: doc.model.slabs.filter((s) => s.floorId !== floorId),
+      floorFinishes: (doc.model.floorFinishes ?? []).filter(
+        (s) => s.floorId !== floorId,
+      ),
       roofs: (doc.model.roofs ?? []).filter((s) => s.floorId !== floorId),
       measurements: doc.model.measurements.filter((m) => m.floorId !== floorId),
       roomLabels: doc.model.roomLabels.filter((m) => m.floorId !== floorId),
@@ -226,6 +237,16 @@ export function duplicateFloor(
     ...added,
     model: {
       ...added.model,
+      floorFinishes: [
+        ...(doc.model.floorFinishes ?? []),
+        ...(doc.model.floorFinishes ?? [])
+          .filter((f) => f.floorId === floorId)
+          .map((f) => ({
+            ...structuredClone(f),
+            id: crypto.randomUUID(),
+            floorId: target.id,
+          })),
+      ],
       roofs: [
         ...(doc.model.roofs ?? []),
         ...(doc.model.roofs ?? [])
@@ -375,6 +396,7 @@ export function duplicateFloor(
     Object.values(result.adjustments).some((a) => a.length > 10000)
   )
     throw new Error("A cópia excede o limite de registros do documento.");
+  validateFloorFinishes(result);
   for (const slab of result.model.slabs)
     validateSlab(
       slab,
@@ -406,6 +428,10 @@ export function mergeFloorView(
     model: {
       ...root.model,
       terrain: local.model.terrain,
+      floorFinishes: [
+        ...(root.model.floorFinishes ?? []).filter((f) => f.floorId !== id),
+        ...(local.model.floorFinishes ?? []),
+      ],
       roofs: [
         ...(root.model.roofs ?? []).filter((r) => r.floorId !== id),
         ...(local.model.roofs ?? []),
